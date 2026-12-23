@@ -1,0 +1,433 @@
+package com.zeiyan.security
+
+import android.app.Activity
+import android.content.Intent
+import android.content.res.ColorStateList
+import android.graphics.Color
+import android.graphics.Typeface
+import android.graphics.drawable.GradientDrawable
+import android.os.Bundle
+import android.view.ViewGroup
+import android.view.inputmethod.EditorInfo
+import android.widget.Button
+import android.widget.EditText
+import android.widget.LinearLayout
+import android.widget.ScrollView
+import android.widget.TextView
+import java.util.concurrent.Executors
+
+private data class ChatLine(val fromUser: Boolean, val message: String)
+
+class MainActivity : Activity() {
+    private val executor = Executors.newSingleThreadExecutor()
+    private val companion = ZeiyanCompanion()
+    private val chatLines = mutableListOf<ChatLine>()
+    private var report: ScanReport? = null
+    private var scanning = false
+    private var scanError: String? = null
+
+    private val background = Color.rgb(10, 17, 26)
+    private val surface = Color.rgb(18, 30, 42)
+    private val surfaceAlt = Color.rgb(25, 40, 54)
+    private val accent = Color.rgb(109, 224, 203)
+    private val primaryText = Color.rgb(234, 241, 247)
+    private val mutedText = Color.rgb(148, 168, 185)
+    private val warning = Color.rgb(245, 190, 95)
+    private val danger = Color.rgb(255, 128, 125)
+
+    override fun onCreate(savedInstanceState: Bundle?) {
+        super.onCreate(savedInstanceState)
+        window.statusBarColor = background
+        window.navigationBarColor = background
+        render()
+    }
+
+    private fun render() {
+        val scroll = ScrollView(this).apply {
+            setBackgroundColor(background)
+            isFillViewport = true
+            clipToPadding = false
+        }
+        val page = LinearLayout(this).apply {
+            orientation = LinearLayout.VERTICAL
+            setPadding(dp(18), dp(18), dp(18), dp(30))
+        }
+
+        page.addView(
+            label("ZEIYAN", 31f, accent, true),
+            matchWrap()
+        )
+        page.addView(
+            label("DEVICE SECURITY INTELLIGENCE", 11f, mutedText, true),
+            matchWrap()
+        )
+        page.addView(space(12))
+        page.addView(
+            label(
+                "Pahami kondisi perangkat. Periksa risiko yang dapat diakses Android.",
+                16f,
+                primaryText,
+                false
+            ),
+            matchWrap()
+        )
+        page.addView(space(16))
+
+        val intro = card()
+        intro.addView(label("LOCAL SECURITY CHECK", 11f, accent, true))
+        intro.addView(space(8))
+        val status = when {
+            scanning -> "PEMERIKSAAN SEDANG BERJALAN"
+            report != null -> "PEMERIKSAAN SELESAI • " + report!!.scannedAt
+            else -> "READY • BELUM ADA PEMERIKSAAN"
+        }
+        intro.addView(label(status, 13f, primaryText, true))
+        intro.addView(space(8))
+        intro.addView(
+            label(
+                "Pemeriksaan berjalan di perangkat. Versi ini tidak mengirim data dan tidak melakukan pemantauan tersembunyi.",
+                13f,
+                mutedText,
+                false
+            )
+        )
+        page.addView(intro, matchWrap())
+
+        val scanButton = actionButton(
+            if (scanning) "MEMERIKSA..." else "JALANKAN PEMERIKSAAN LOKAL",
+            accent,
+            Color.rgb(7, 24, 28)
+        )
+        scanButton.isEnabled = !scanning
+        scanButton.setOnClickListener { runScan() }
+        page.addView(scanButton, matchWrapWithTop(12))
+
+        if (scanError != null) {
+            val errorCard = card()
+            errorCard.addView(label("PEMERIKSAAN GAGAL", 12f, danger, true))
+            errorCard.addView(space(6))
+            errorCard.addView(label(scanError ?: "Kesalahan tidak diketahui.", 13f, primaryText))
+            page.addView(errorCard, matchWrapWithTop(12))
+        }
+
+        val currentReport = report
+        if (currentReport != null) {
+            addReport(page, currentReport)
+        } else {
+            val waiting = card()
+            waiting.addView(label("APA YANG DIPERIKSA?", 12f, accent, true))
+            waiting.addView(space(8))
+            waiting.addView(
+                label(
+                    "Security patch, status kunci layar, ADB, developer options, serta metadata aplikasi yang memiliki ikon peluncur dan izin sensitif yang diberikan.",
+                    13f,
+                    primaryText
+                )
+            )
+            waiting.addView(space(8))
+            waiting.addView(
+                label(
+                    "Ini pemeriksaan dasar, bukan pemindai isi malware. Cakupan yang belum tersedia akan dijelaskan secara terbuka.",
+                    12f,
+                    mutedText
+                )
+            )
+            page.addView(waiting, matchWrapWithTop(14))
+        }
+
+        addCompanion(page)
+        page.addView(space(12))
+        page.addView(
+            label(
+                "ZEIYAN 0.1.0 • LOCAL PREVIEW • Tidak ada jaminan deteksi 100%.",
+                11f,
+                mutedText
+            ),
+            matchWrap()
+        )
+
+        scroll.addView(page)
+        setContentView(scroll)
+    }
+
+    private fun addReport(page: LinearLayout, data: ScanReport) {
+        page.addView(space(16))
+        val deviceCard = card()
+        deviceCard.addView(label("RINGKASAN PERANGKAT", 12f, accent, true))
+        deviceCard.addView(space(8))
+        deviceCard.addView(label(data.deviceName, 19f, primaryText, true))
+        deviceCard.addView(
+            label(
+                data.androidVersion + " • API " + data.apiLevel,
+                13f,
+                mutedText
+            )
+        )
+        deviceCard.addView(space(10))
+        deviceCard.addView(label("Security patch: " + data.securityPatch, 13f, primaryText))
+        deviceCard.addView(
+            label(
+                "Aplikasi peluncur terlihat: " + data.visibleLauncherApps,
+                13f,
+                primaryText
+            )
+        )
+        deviceCard.addView(
+            label(
+                "Aplikasi dengan izin sensitif aktif: " + data.appsWithGrantedSensitivePermissions,
+                13f,
+                primaryText
+            )
+        )
+        page.addView(deviceCard, matchWrap())
+
+        val high = data.findings.count { it.severity == FindingSeverity.HIGH }
+        val medium = data.findings.count { it.severity == FindingSeverity.MEDIUM }
+        val summary = card()
+        summary.addView(label("RINGKASAN TEMUAN", 12f, accent, true))
+        summary.addView(space(8))
+        val summaryText = if (high > 0 || medium > 0) {
+            "Ada " + high + " temuan HIGH dan " + medium + " temuan MEDIUM yang perlu ditinjau."
+        } else {
+            "Tidak ada temuan HIGH atau MEDIUM pada pemeriksaan lokal ini."
+        }
+        summary.addView(label(summaryText, 16f, primaryText, true))
+        summary.addView(space(6))
+        summary.addView(
+            label(
+                "Status ini hanya merangkum pemeriksaan yang berhasil dilakukan, bukan verdict bahwa perangkat bebas malware.",
+                12f,
+                mutedText
+            )
+        )
+        page.addView(summary, matchWrapWithTop(12))
+
+        page.addView(space(8))
+        page.addView(label("DETAIL PEMERIKSAAN", 12f, accent, true), matchWrap())
+        for (finding in data.findings) {
+            val item = card()
+            val severityColor = when (finding.severity) {
+                FindingSeverity.HIGH -> danger
+                FindingSeverity.MEDIUM -> warning
+                FindingSeverity.LOW -> warning
+                FindingSeverity.INFO -> accent
+            }
+            item.addView(label(finding.category.uppercase(), 10f, mutedText, true))
+            item.addView(space(5))
+            item.addView(label(finding.title, 16f, primaryText, true))
+            item.addView(space(5))
+            item.addView(label(finding.severity.label, 11f, severityColor, true))
+            item.addView(space(8))
+            item.addView(label(finding.explanation, 13f, primaryText))
+            item.addView(space(8))
+            item.addView(label("BUKTI", 10f, mutedText, true))
+            item.addView(label(finding.evidence, 12f, mutedText))
+            item.addView(space(8))
+            item.addView(label("LANGKAH AMAN", 10f, mutedText, true))
+            item.addView(label(finding.recommendation, 12f, primaryText))
+            page.addView(item, matchWrapWithTop(10))
+        }
+
+        val shareButton = actionButton("BAGIKAN LAPORAN TEKS", surfaceAlt, primaryText)
+        shareButton.setOnClickListener { shareReport(data) }
+        page.addView(shareButton, matchWrapWithTop(10))
+    }
+
+    private fun addCompanion(page: LinearLayout) {
+        page.addView(space(18))
+        val chatCard = card()
+        chatCard.addView(label("ZEIYAN COMPANION", 16f, accent, true))
+        chatCard.addView(space(4))
+        chatCard.addView(label("OFFLINE PREVIEW • PENJELAS HASIL LOKAL", 10f, mutedText, true))
+        chatCard.addView(space(8))
+        chatCard.addView(
+            label(
+                "Tanyakan tentang security patch, ADB, kunci layar, izin aplikasi, atau hasil pemeriksaan. Chat ini masih memakai jawaban lokal; koneksi AI online belum diaktifkan.",
+                12f,
+                mutedText
+            )
+        )
+        chatCard.addView(space(12))
+
+        if (chatLines.isEmpty()) {
+            chatCard.addView(
+                label(
+                    "Contoh: Apa arti security patch? Apakah ADB berbahaya? Apakah hasil ini membuktikan HP bebas virus?",
+                    13f,
+                    primaryText
+                )
+            )
+        } else {
+            for (line in chatLines.takeLast(8)) {
+                val bubble = LinearLayout(this).apply {
+                    orientation = LinearLayout.VERTICAL
+                    background = rounded(
+                        if (line.fromUser) Color.rgb(25, 63, 64) else surfaceAlt,
+                        14
+                    )
+                    setPadding(dp(12), dp(10), dp(12), dp(10))
+                }
+                bubble.addView(
+                    label(
+                        if (line.fromUser) "KAMU" else "ZEIYAN",
+                        9f,
+                        if (line.fromUser) accent else mutedText,
+                        true
+                    )
+                )
+                bubble.addView(space(4))
+                bubble.addView(label(line.message, 13f, primaryText))
+                val params = matchWrapWithTop(7)
+                params.width = ViewGroup.LayoutParams.MATCH_PARENT
+                chatCard.addView(bubble, params)
+            }
+        }
+
+        chatCard.addView(space(10))
+        val input = EditText(this).apply {
+            hint = "Tulis pertanyaan..."
+            setHintTextColor(mutedText)
+            setTextColor(primaryText)
+            textSize = 14f
+            minLines = 1
+            maxLines = 3
+            imeOptions = EditorInfo.IME_ACTION_SEND
+            setPadding(dp(12), dp(10), dp(12), dp(10))
+            background = rounded(surfaceAlt, 12)
+        }
+        chatCard.addView(input, matchWrap())
+        val send = actionButton("KIRIM", accent, Color.rgb(7, 24, 28))
+        send.setOnClickListener {
+            val question = input.text?.toString()?.trim().orEmpty()
+            if (question.isNotEmpty()) {
+                chatLines += ChatLine(true, question)
+                chatLines += ChatLine(false, companion.reply(question, report))
+                render()
+            }
+        }
+        input.setOnEditorActionListener { _, actionId, _ ->
+            if (actionId == EditorInfo.IME_ACTION_SEND) {
+                send.performClick()
+                true
+            } else {
+                false
+            }
+        }
+        chatCard.addView(send, matchWrapWithTop(8))
+        page.addView(chatCard, matchWrap())
+    }
+
+    private fun runScan() {
+        if (scanning) return
+        scanning = true
+        scanError = null
+        render()
+        executor.execute {
+            try {
+                val result = SecurityScanner.scan(applicationContext)
+                runOnUiThread {
+                    report = result
+                    scanning = false
+                    render()
+                }
+            } catch (error: Exception) {
+                runOnUiThread {
+                    scanError = error.localizedMessage ?: "Terjadi kesalahan saat membaca status perangkat."
+                    scanning = false
+                    render()
+                }
+            }
+        }
+    }
+
+    private fun shareReport(data: ScanReport) {
+        val lines = mutableListOf<String>()
+        lines += "ZEIYAN 0.1.0 - LAPORAN PEMERIKSAAN LOKAL"
+        lines += "Waktu: " + data.scannedAt
+        lines += "Perangkat: " + data.deviceName
+        lines += data.androidVersion + " (API " + data.apiLevel + ")"
+        lines += "Security patch: " + data.securityPatch
+        lines += "Aplikasi peluncur terlihat: " + data.visibleLauncherApps
+        lines += "Aplikasi dengan izin sensitif aktif: " + data.appsWithGrantedSensitivePermissions
+        lines += ""
+        for (finding in data.findings) {
+            lines += "[" + finding.severity.label + "] " + finding.title
+            lines += finding.explanation
+            lines += "Bukti: " + finding.evidence
+            lines += "Langkah aman: " + finding.recommendation
+            lines += ""
+        }
+        lines += "Catatan: pemeriksaan ini terbatas dan bukan jaminan bebas malware."
+        val intent = Intent(Intent.ACTION_SEND).apply {
+            type = "text/plain"
+            putExtra(Intent.EXTRA_SUBJECT, "Laporan ZEIYAN")
+            putExtra(Intent.EXTRA_TEXT, lines.joinToString("\n"))
+        }
+        startActivity(Intent.createChooser(intent, "Bagikan laporan ZEIYAN"))
+    }
+
+    private fun card(): LinearLayout {
+        return LinearLayout(this).apply {
+            orientation = LinearLayout.VERTICAL
+            background = rounded(surface, 18)
+            setPadding(dp(16), dp(15), dp(16), dp(15))
+        }
+    }
+
+    private fun label(
+        value: String,
+        size: Float,
+        color: Int,
+        bold: Boolean = false
+    ): TextView {
+        return TextView(this).apply {
+            text = value
+            textSize = size
+            setTextColor(color)
+            if (bold) setTypeface(typeface, Typeface.BOLD)
+            setLineSpacing(dp(2).toFloat(), 1.0f)
+        }
+    }
+
+    private fun actionButton(value: String, fill: Int, textColor: Int): Button {
+        return Button(this).apply {
+            text = value
+            isAllCaps = false
+            textSize = 13f
+            setTextColor(textColor)
+            setBackgroundTintList(ColorStateList.valueOf(fill))
+            minHeight = dp(48)
+        }
+    }
+
+    private fun rounded(color: Int, radius: Int): GradientDrawable {
+        return GradientDrawable().apply {
+            setColor(color)
+            cornerRadius = dp(radius).toFloat()
+        }
+    }
+
+    private fun space(height: Int): TextView {
+        return TextView(this).apply { this.height = dp(height) }
+    }
+
+    private fun dp(value: Int): Int {
+        return (value * resources.displayMetrics.density).toInt()
+    }
+
+    private fun matchWrap(): LinearLayout.LayoutParams {
+        return LinearLayout.LayoutParams(
+            ViewGroup.LayoutParams.MATCH_PARENT,
+            ViewGroup.LayoutParams.WRAP_CONTENT
+        )
+    }
+
+    private fun matchWrapWithTop(top: Int): LinearLayout.LayoutParams {
+        return matchWrap().apply { topMargin = dp(top) }
+    }
+
+    override fun onDestroy() {
+        executor.shutdownNow()
+        super.onDestroy()
+    }
+}
