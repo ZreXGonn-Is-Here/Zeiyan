@@ -13,9 +13,9 @@
 
 ## 0.2 — Safer local inspection
 
-- [ ] Add user-selected file inspection through Android Storage Access Framework.
-- [ ] Calculate SHA-256 for user-selected files.
-- [ ] Clearly separate file metadata, hash matching, and malware verdicts.
+- [x] Add user-selected file inspection through Android Storage Access Framework.
+- [x] Calculate SHA-256 for user-selected files (100 MiB limit).
+- [x] Clearly separate file metadata, hash calculation, and malware verdicts: hash-only results are not labeled safe or malicious.
 - [ ] Add local scan history with user-controlled deletion.
 - [ ] Add tests for severity thresholds and report formatting.
 - [ ] Review Android version behavior on multiple device vendors.
