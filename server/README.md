@@ -1,25 +1,63 @@
-# ZEIYAN API — prototype
+# ZEIYAN API — authenticated prototype
 
-## Requirements
+This backend milestone adds one-time device enrollment and consent-gated normalized scan reports. It is still a **single-process development prototype**, not a public production service.
+
+## Requirements and local setup
 
 - Node.js 22 or newer
 - npm
 
-## Run locally
+```sh
+cd server
+npm install
+cp .env.example .env
+npm run admin -- issue-code --ttl-hours=24
+npm start
+```
 
-    cd server
-    npm install
-    cp .env.example .env
-    npm start
+The admin command prints a random, one-use enrollment code. Give it only to the intended device owner through a private channel. It expires after the selected period (1–168 hours) and is stored as a SHA-256 digest. Do not paste it into source control, screenshots, or public chat.
 
-Check GET http://127.0.0.1:8787/health.
+The API binds to `127.0.0.1:8787` by default. Check `GET http://127.0.0.1:8787/health`.
 
-## Current behavior
+## API routes
 
-- Helmet security headers.
-- JSON body limit of 32 KiB.
-- Basic per-IP rate limit.
-- Health endpoint.
-- POST /v1/analyze intentionally returns HTTP 501.
+| Route | Authentication | Purpose |
+|---|---|---|
+| `GET /health` | No | Service capability/status |
+| `POST /v1/enroll` | One-time code | Enroll a device and issue a bearer token |
+| `POST /v1/reports` | Device bearer token + explicit consent | Store a normalized Android scan report |
+| `GET /v1/reports` | Device bearer token | List that device's reports |
+| `GET /v1/reports/:reportId` | Device bearer token | Read one of that device's reports |
+| `DELETE /v1/reports/:reportId` | Device bearer token | Delete one of that device's reports |
+| `POST /v1/device/revoke` | Device bearer token | Revoke the current device token |
+| `POST /v1/analyze` | No | Intentionally returns HTTP 501; AI is not enabled |
 
-There is no file upload, device enrollment, database, AI provider integration, or telemetry collection yet. Do not expose this prototype to the public internet. Never put provider API keys in Android source code. The next milestone is a reviewed authentication and consent contract, followed by deterministic indicator lookup before any AI feature.
+### Enrollment request
+
+```json
+{
+  "enrollmentCode": "one-time-code-from-admin",
+  "deviceLabel": "My Android"
+}
+```
+
+The response contains an access token **once**. The server stores only its SHA-256 digest. A future Android client must store the token using Android Keystore-backed encrypted storage; never hardcode a token in the APK.
+
+### Report request
+
+Send `Authorization: Bearer <device-token>` and a JSON body with `consent: true`, `privacyNoticeVersion: "1"`, and a versioned `scan` object. The server allowlists fields, limits reports to 100 findings, and rejects unknown fields. See `src/validation.mjs` and `test/validation.test.mjs` for the contract.
+
+Only normalized Android facts and concise finding summaries are accepted. The API does **not** accept APKs, arbitrary source code, raw files, file paths, serial numbers, messages, photos, contacts, passwords, or network captures.
+
+Reports expire after seven days. A device can list and delete its own reports; it can also revoke its token. Each device is limited to 100 retained reports.
+
+## Storage and prototype limits
+
+- Store: local JSON file under `ZEIYAN_DATA_DIR` (default `server/data`), ignored by Git.
+- File permissions are restricted on creation (directory 0700, data file 0600).
+- Tokens and enrollment codes are stored as SHA-256 digests, not plaintext.
+- Report retention is seven days; expired reports are pruned during report-list and report-create operations.
+- Single process / single host only. The JSON store is not safe for multiple server replicas or concurrent independent processes.
+- No database encryption at rest, TLS termination, account recovery, admin console, AI provider, threat database, or APK analysis worker is included yet.
+
+Keep the server bound to localhost while testing. Do not expose it to the public internet. A production deployment needs HTTPS, durable transactional storage, access controls, monitoring, backup and deletion policy, key management, and independent security review.
