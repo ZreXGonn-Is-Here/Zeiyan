@@ -18,6 +18,10 @@
         android:usesCleartextTraffic="false">
 
         <activity
+            android:name=".FileInspectorActivity"
+            android:exported="false" />
+
+        <activity
             android:name=".MainActivity"
             android:exported="true">
             <intent-filter>
