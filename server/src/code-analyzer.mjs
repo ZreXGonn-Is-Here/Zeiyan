@@ -121,6 +121,14 @@ export function analyzeSourceCodeRequest(body) {
   const sourceBytes = Buffer.byteLength(body.sourceCode, "utf8");
   if (sourceBytes > 48 * 1024) throw new Error("source_code_too_large");
 
+  const possibleSecretPatterns = [
+    /-----BEGIN (?:RSA |EC |OPENSSH )?PRIVATE KEY-----/i,
+    /\b(?:api[_-]?key|client[_-]?secret|password|access[_-]?token)\b\s*[:=]\s*["'][^"']{12,}["']/i
+  ];
+  if (possibleSecretPatterns.some((pattern) => pattern.test(body.sourceCode))) {
+    throw new Error("possible_secret_detected_remove_before_upload");
+  }
+
   const indicators = [];
   for (const rule of rules) {
     const matchCount = rule.patterns.reduce((total, pattern) => total + countPattern(body.sourceCode, pattern), 0);
