@@ -5,9 +5,9 @@
   "type": "module",
   "engines": { "node": ">=22" },
   "scripts": {
-    "start": "node src/server.mjs",
-    "dev": "node --watch src/server.mjs",
-    "admin": "node src/admin.mjs",
+    "start": "node --env-file=.env src/server.mjs",
+    "dev": "node --env-file=.env --watch src/server.mjs",
+    "admin": "node --env-file=.env src/admin.mjs",
     "test": "node --test"
   },
   "dependencies": {
