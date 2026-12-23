@@ -26,3 +26,6 @@ venv/
 .env.*
 !.env.example
 secrets/
+
+# ZEIYAN local backend data (contains device token hashes and user reports)
+server/data/
