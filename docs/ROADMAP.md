@@ -31,12 +31,16 @@
 ## 0.4 — Backend foundation
 
 - [x] Document client/server trust boundaries and analysis pipeline.
-- [x] Add a Node.js API prototype with health endpoint, security headers, JSON size limit, and rate limiting.
-- [ ] Create authenticated device enrollment and scoped tokens.
-- [ ] Define versioned consent and telemetry schemas.
-- [ ] Add persistent storage, retention, and deletion controls.
-- [ ] Add deterministic indicator lookup API.
-- [ ] Keep API keys on the server, never inside the APK.
+- [x] Add Node.js API prototype with security headers, request-size limit, and rate limiting.
+- [x] Add one-time enrollment code issuance and device enrollment.
+- [x] Store device access tokens as SHA-256 digests and support token revocation.
+- [x] Add authenticated, device-scoped report create/list/read/delete endpoints.
+- [x] Require explicit consent and validate a strict versioned report schema.
+- [x] Add seven-day report expiry and a per-device report cap.
+- [x] Add backend validation tests and CI checks.
+- [ ] Replace local JSON prototype store with a production transactional database.
+- [ ] Add HTTPS deployment, managed secrets, and operational monitoring.
+- [ ] Connect Android upload UI only after showing the exact data-transfer consent screen.
 
 ## 0.5 — Static analysis and AI Companion
 
