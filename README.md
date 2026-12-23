@@ -43,8 +43,8 @@ Full instructions: [docs/BUILD-AND-INSTALL.md](docs/BUILD-AND-INSTALL.md).
 ## Build stack
 
 - Kotlin Android application.
-- Android Gradle Plugin 9.6.0.
-- Gradle 9.9.3.
+- Android Gradle Plugin 9.5.0.
+- Gradle 9.6.0.
 - JDK 17.
 - Compile SDK 36, target SDK 36, minimum SDK 26.
 - GitHub Actions for debug APK builds.
