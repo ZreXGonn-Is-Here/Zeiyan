@@ -1,0 +1,177 @@
+package com.zeiyan.security
+
+import android.content.Context
+import android.security.keystore.KeyGenParameterSpec
+import android.security.keystore.KeyProperties
+import android.util.Base64
+import org.json.JSONObject
+import java.io.ByteArrayOutputStream
+import java.net.HttpURLConnection
+import java.net.URI
+import java.net.URL
+import java.nio.charset.StandardCharsets
+import java.security.KeyStore
+import javax.crypto.Cipher
+import javax.crypto.KeyGenerator
+import javax.crypto.SecretKey
+import javax.crypto.spec.GCMParameterSpec
+
+/** Stores the device bearer token encrypted with an Android Keystore AES key. */
+object BackendSession {
+    private const val PREFS = "zeiyan_backend_session"
+    private const val KEY_ALIAS = "zeiyan_device_token_aes_v1"
+    private const val TOKEN_IV = "token_iv"
+    private const val TOKEN_VALUE = "token_value"
+    private const val BASE_URL = "base_url"
+
+    fun save(context: Context, baseUrl: String, token: String) {
+        val cipher = Cipher.getInstance("AES/GCM/NoPadding")
+        cipher.init(Cipher.ENCRYPT_MODE, getOrCreateKey())
+        val encrypted = cipher.doFinal(token.toByteArray(StandardCharsets.UTF_8))
+        prefs(context).edit()
+            .putString(BASE_URL, baseUrl)
+            .putString(TOKEN_IV, Base64.encodeToString(cipher.iv, Base64.NO_WRAP))
+            .putString(TOKEN_VALUE, Base64.encodeToString(encrypted, Base64.NO_WRAP))
+            .apply()
+    }
+
+    fun token(context: Context): String? {
+        val store = prefs(context)
+        val ivText = store.getString(TOKEN_IV, null) ?: return null
+        val valueText = store.getString(TOKEN_VALUE, null) ?: return null
+        return try {
+            val cipher = Cipher.getInstance("AES/GCM/NoPadding")
+            val iv = Base64.decode(ivText, Base64.NO_WRAP)
+            val encrypted = Base64.decode(valueText, Base64.NO_WRAP)
+            cipher.init(Cipher.DECRYPT_MODE, getOrCreateKey(), GCMParameterSpec(128, iv))
+            String(cipher.doFinal(encrypted), StandardCharsets.UTF_8)
+        } catch (_: Exception) {
+            clear(context)
+            null
+        }
+    }
+
+    fun baseUrl(context: Context): String =
+        prefs(context).getString(BASE_URL, "http://localhost:8787") ?: "http://localhost:8787"
+
+    fun hasSession(context: Context): Boolean = token(context) != null
+
+    fun clear(context: Context) {
+        prefs(context).edit().remove(TOKEN_IV).remove(TOKEN_VALUE).apply()
+    }
+
+    private fun prefs(context: Context) =
+        context.getSharedPreferences(PREFS, Context.MODE_PRIVATE)
+
+    private fun getOrCreateKey(): SecretKey {
+        val keyStore = KeyStore.getInstance("AndroidKeyStore").apply { load(null) }
+        val existing = keyStore.getKey(KEY_ALIAS, null)
+        if (existing is SecretKey) return existing
+
+        val generator = KeyGenerator.getInstance(KeyProperties.KEY_ALGORITHM_AES, "AndroidKeyStore")
+        val spec = KeyGenParameterSpec.Builder(
+            KEY_ALIAS,
+            KeyProperties.PURPOSE_ENCRYPT or KeyProperties.PURPOSE_DECRYPT
+        )
+            .setBlockModes(KeyProperties.BLOCK_MODE_GCM)
+            .setEncryptionPaddings(KeyProperties.ENCRYPTION_PADDING_NONE)
+            .setKeySize(256)
+            .setRandomizedEncryptionRequired(true)
+            .build()
+        generator.init(spec)
+        return generator.generateKey()
+    }
+}
+
+object ZeiyanBackendApi {
+    fun normalizeBaseUrl(raw: String): String {
+        val candidate = raw.trim().trimEnd('/')
+        require(candidate.isNotEmpty()) { "Masukkan alamat server." }
+        val uri = URI(candidate)
+        val scheme = uri.scheme?.lowercase()
+        val host = uri.host?.lowercase()
+        require(host != null && uri.userInfo == null && uri.query == null && uri.fragment == null) {
+            "Alamat server tidak valid."
+        }
+        require(uri.path.isNullOrEmpty() || uri.path == "/") { "Alamat server cukup berisi domain dan port." }
+        val localHost = host == "localhost" || host == "127.0.0.1"
+        require(scheme == "https" || (scheme == "http" && localHost)) {
+            "Server jarak jauh wajib memakai HTTPS. HTTP hanya diizinkan untuk localhost."
+        }
+        return "$scheme://${uri.rawAuthority}"
+    }
+
+    fun enroll(context: Context, rawBaseUrl: String, code: String, deviceLabel: String): String {
+        val baseUrl = normalizeBaseUrl(rawBaseUrl)
+        val payload = JSONObject()
+            .put("enrollmentCode", code.trim())
+            .put("deviceLabel", deviceLabel.trim())
+        val response = postJson(baseUrl, "/v1/enroll", payload, null)
+        val token = response.optString("accessToken")
+        require(token.length >= 40) { "Server tidak memberikan token perangkat yang valid." }
+        BackendSession.save(context, baseUrl, token)
+        return response.optJSONObject("device")?.optString("label") ?: deviceLabel
+    }
+
+    fun analyzeSource(context: Context, sourceType: String, sourceCode: String): JSONObject {
+        val token = BackendSession.token(context) ?: error("Perangkat belum terdaftar ke server.")
+        val baseUrl = normalizeBaseUrl(BackendSession.baseUrl(context))
+        val payload = JSONObject()
+            .put("consent", true)
+            .put("privacyNoticeVersion", "1")
+            .put("sourceType", sourceType)
+            .put("sourceCode", sourceCode)
+        return postJson(baseUrl, "/v1/analyze-code", payload, token)
+    }
+
+    fun revoke(context: Context) {
+        val token = BackendSession.token(context) ?: error("Tidak ada sesi perangkat.")
+        val baseUrl = normalizeBaseUrl(BackendSession.baseUrl(context))
+        postJson(baseUrl, "/v1/device/revoke", JSONObject(), token)
+        BackendSession.clear(context)
+    }
+
+    private fun postJson(
+        baseUrl: String,
+        path: String,
+        payload: JSONObject,
+        token: String?
+    ): JSONObject {
+        val connection = (URL(baseUrl + path).openConnection() as HttpURLConnection).apply {
+            requestMethod = "POST"
+            connectTimeout = 10_000
+            readTimeout = 20_000
+            doOutput = true
+            setRequestProperty("Accept", "application/json")
+            setRequestProperty("Content-Type", "application/json; charset=utf-8")
+            if (token != null) setRequestProperty("Authorization", "Bearer $token")
+        }
+
+        try {
+            connection.outputStream.use { output ->
+                output.write(payload.toString().toByteArray(StandardCharsets.UTF_8))
+            }
+            val status = connection.responseCode
+            val input = if (status in 200..299) connection.inputStream else connection.errorStream
+            val responseText = input?.use { stream ->
+                val buffer = ByteArrayOutputStream()
+                val chunk = ByteArray(4096)
+                while (true) {
+                    val count = stream.read(chunk)
+                    if (count < 0) break
+                    if (buffer.size() + count > 512 * 1024) error("Respons server terlalu besar.")
+                    buffer.write(chunk, 0, count)
+                }
+                buffer.toString("UTF-8")
+            }.orEmpty()
+            val json = runCatching { JSONObject(responseText) }.getOrElse { JSONObject() }
+            if (status !in 200..299) {
+                val errorCode = json.optString("error", "server_request_failed")
+                throw IllegalStateException("Server menolak permintaan: $errorCode (HTTP $status).")
+            }
+            return json
+        } finally {
+            connection.disconnect()
+        }
+    }
+}
