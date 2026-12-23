@@ -47,8 +47,9 @@ Termux di sini dipakai untuk mengelola source. Build APK utama dilakukan oleh Gi
 - Package ID debug: \`com.zeiyan.security.debug\`
 - Version: \`0.1.0-debug\`
 - Minimum Android: API 26 (Android 8.0)
-- Compile SDK: API 37
+- Compile SDK: API 36
 - Target SDK: API 36
+- Build Tools: 36.0.0
 - JDK: 17
 - Android Gradle Plugin: 9.6.0
 - Gradle: 9.9.3
