@@ -5,6 +5,7 @@ import { randomBytes, createHash, timingSafeEqual, randomUUID } from "node:crypt
 import { readStore, updateStore } from "./store.mjs";
 import { normalizeReportPayload } from "./validation.mjs";
 import { analyzeNormalizedScan } from "./analyzer.mjs";
+import { analyzeSourceCodeRequest } from "./code-analyzer.mjs";
 
 const app = express();
 const port = Number(process.env.PORT || 8787);
@@ -15,7 +16,7 @@ const MAX_REPORTS_TOTAL = 10_000;
 
 app.disable("x-powered-by");
 app.use(helmet());
-app.use(express.json({ limit: "64kb", strict: true }));
+app.use(express.json({ limit: "256kb", strict: true }));
 app.use(rateLimit({
   windowMs: 60_000,
   limit: 60,
@@ -29,6 +30,14 @@ const enrollmentLimiter = rateLimit({
   standardHeaders: "draft-8",
   legacyHeaders: false,
   message: { error: "enrollment_rate_limited" }
+});
+
+const codeAnalysisLimiter = rateLimit({
+  windowMs: 15 * 60_000,
+  limit: 5,
+  standardHeaders: "draft-8",
+  legacyHeaders: false,
+  message: { error: "code_analysis_rate_limited" }
 });
 
 function digest(value) {
@@ -71,6 +80,7 @@ app.get("/health", (_req, res) => {
     deviceEnrollment: true,
     reportIngestion: true,
     deterministicAnalysis: true,
+    sourceCodeAnalysis: true,
     aiEnabled: false,
     fileUploadEnabled: false
   });
@@ -122,6 +132,28 @@ app.post("/v1/enroll", enrollmentLimiter, async (req, res, next) => {
     });
   } catch (error) {
     next(error);
+  }
+});
+
+app.post("/v1/analyze-code", requireDevice, codeAnalysisLimiter, (req, res) => {
+  try {
+    const analysis = analyzeSourceCodeRequest(req.body);
+    return res.status(200).json({
+      analysis,
+      notice: "Static text-rule analysis only. Source text is not saved in the report store, and matches are not a malware verdict."
+    });
+  } catch (error) {
+    const clientErrors = [
+      "invalid_code_request",
+      "invalid_code_request_fields",
+      "explicit_code_consent_required",
+      "unsupported_source_type",
+      "empty_source_code",
+      "source_code_too_large",
+      "possible_secret_detected_remove_before_upload"
+    ];
+    if (clientErrors.includes(error.message)) return res.status(400).json({ error: error.message });
+    return res.status(500).json({ error: "code_analysis_failed" });
   }
 });
 
