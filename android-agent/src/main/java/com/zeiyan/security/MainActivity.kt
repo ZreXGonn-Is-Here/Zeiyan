@@ -294,6 +294,7 @@ class MainActivity : Activity() {
             }
             uploadCard.addView(openSettings, matchWrapWithTop(6))
         }
+        lateinit var uploadButton: Button
         val uploadConsent = CheckBox(this).apply {
             text = "Saya setuju mengirim ringkasan pemeriksaan ini ke server ZEIYAN."
             setTextColor(primaryText)
@@ -307,7 +308,7 @@ class MainActivity : Activity() {
         }
         uploadCard.addView(uploadConsent, matchWrapWithTop(8))
 
-        val uploadButton = actionButton(
+        uploadButton = actionButton(
             if (uploadingReport) "MENGIRIM LAPORAN..." else "KIRIM RINGKASAN KE SERVER",
             if (reportUploadConsent && hasSession && !uploadingReport) accent else surfaceAlt,
             if (reportUploadConsent && hasSession && !uploadingReport) Color.rgb(7, 24, 28) else mutedText
