@@ -44,7 +44,7 @@
 
 ## 0.5 — Static analysis and AI Companion
 
-- [ ] Add an isolated, non-executing static-analysis worker for user-selected APK/source samples.
+- [x] Add a small consent-gated static source-text analyzer that never executes or retains submitted source.\n- [ ] Add an isolated, non-executing static-analysis worker for user-selected APK binaries/source archives.
 - [ ] Add curated hash, certificate, and domain intelligence with provenance.
 - [ ] Add rate-limited AI explanation API using normalized findings only.
 - [ ] Pass only user-approved findings and device facts to AI context.
