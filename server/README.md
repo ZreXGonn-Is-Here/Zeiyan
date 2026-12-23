@@ -30,7 +30,7 @@ The API binds to `127.0.0.1:8787` by default. Check `GET http://127.0.0.1:8787/h
 | `GET /v1/reports/:reportId` | Device bearer token | Read one of that device's reports |
 | `DELETE /v1/reports/:reportId` | Device bearer token | Delete one of that device's reports |
 | `POST /v1/device/revoke` | Device bearer token | Revoke the current device token |
-| `POST /v1/analyze` | No | Intentionally returns HTTP 501; AI is not enabled |
+| `POST /v1/analyze` | Device bearer token + explicit consent | Run deterministic posture rules against normalized findings (not AI) |
 
 ### Enrollment request
 
@@ -41,7 +41,7 @@ The API binds to `127.0.0.1:8787` by default. Check `GET http://127.0.0.1:8787/h
 }
 ```
 
-The response contains an access token **once**. The server stores only its SHA-256 digest. A future Android client must store the token using Android Keystore-backed encrypted storage; never hardcode a token in the APK.
+The response contains an access token **once**. The server stores only its SHA-256 digest. A future Android client must store the token using Android Keystore-backed encrypted storage; never hardcode a token in the APK.\n\n### Deterministic analysis\n\n`POST /v1/analyze` accepts the same consented, normalized scan schema as report creation. It evaluates submitted findings plus a small set of posture rules (screen-lock status, USB debugging, developer options, and patch age). It returns a transparent score, band, evidence summaries, and suggestions. The score is a prioritization heuristic—not a probability, independent forensic proof, or malware verdict. An empty result never means the device is guaranteed safe. The analysis response is not persisted unless the client separately submits the report to `POST /v1/reports`.
 
 ### Report request
 
