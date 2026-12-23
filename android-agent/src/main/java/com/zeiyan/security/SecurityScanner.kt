@@ -117,9 +117,8 @@ object SecurityScanner {
 
         val keyguard = context.getSystemService(Context.KEYGUARD_SERVICE) as? KeyguardManager
         val secureLockState = runCatching { keyguard?.isDeviceSecure }.getOrNull()
-        val secureLock = secureLockState == true
-        if (secureLock) {
-            findings += SecurityFinding(
+        when (secureLockState) {
+            true -> findings += SecurityFinding(
                 id = "device.lock.enabled",
                 category = "Device",
                 severity = FindingSeverity.INFO,
@@ -128,15 +127,23 @@ object SecurityScanner {
                 evidence = "KeyguardManager.isDeviceSecure = true.",
                 recommendation = "Pertahankan PIN, sandi, atau pola yang hanya diketahui pemilik perangkat."
             )
-        } else {
-            findings += SecurityFinding(
+            false -> findings += SecurityFinding(
                 id = "device.lock.missing",
                 category = "Device",
                 severity = FindingSeverity.MEDIUM,
                 title = "Kunci layar belum terdeteksi",
-                explanation = "Pemeriksaan Android tidak menemukan kredensial kunci layar yang aktif.",
-                evidence = "KeyguardManager.isDeviceSecure = false atau status tidak dapat dikonfirmasi.",
+                explanation = "Android melaporkan bahwa kredensial kunci layar belum dikonfigurasi.",
+                evidence = "KeyguardManager.isDeviceSecure = false.",
                 recommendation = "Atur PIN atau sandi layar melalui Pengaturan Android."
+            )
+            null -> findings += SecurityFinding(
+                id = "device.lock.unknown",
+                category = "Device",
+                severity = FindingSeverity.INFO,
+                title = "Status kunci layar tidak dapat dikonfirmasi",
+                explanation = "Layanan Android tidak memberikan status kunci layar yang dapat dibaca oleh pemeriksaan ini.",
+                evidence = "KeyguardManager tidak tersedia atau pembacaan status gagal.",
+                recommendation = "Periksa pengaturan kunci layar langsung melalui Pengaturan Android."
             )
         }
 
