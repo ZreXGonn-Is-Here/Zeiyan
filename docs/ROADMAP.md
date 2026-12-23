@@ -36,7 +36,7 @@
 - [x] Store device access tokens as SHA-256 digests and support token revocation.
 - [x] Add authenticated, device-scoped report create/list/read/delete endpoints.
 - [x] Require explicit consent and validate a strict versioned report schema.
-- [x] Add seven-day report expiry and a per-device report cap.
+- [x] Add seven-day report expiry and a per-device report cap.\n- [x] Add deterministic posture analysis and explainable advisory scoring.\n- [x] Add unit tests for the deterministic analysis rules.
 - [x] Add backend validation tests and CI checks.
 - [ ] Replace local JSON prototype store with a production transactional database.
 - [ ] Add HTTPS deployment, managed secrets, and operational monitoring.
