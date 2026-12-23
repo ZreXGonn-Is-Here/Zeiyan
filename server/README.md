@@ -56,7 +56,7 @@ Reports expire after seven days. A device can list and delete its own reports; i
 - Store: local JSON file under `ZEIYAN_DATA_DIR` (default `server/data`), ignored by Git.
 - File permissions are restricted on creation (directory 0700, data file 0600).
 - Tokens and enrollment codes are stored as SHA-256 digests, not plaintext.
-- Report retention is seven days; expired reports are pruned during report-list and report-create operations.
+- Report retention is seven days; the server sweeps expired reports hourly and on startup, as well as during report-list and report-create operations.
 - Single process / single host only. The JSON store is not safe for multiple server replicas or concurrent independent processes.
 - No database encryption at rest, TLS termination, account recovery, admin console, AI provider, threat database, or APK analysis worker is included yet.
 
