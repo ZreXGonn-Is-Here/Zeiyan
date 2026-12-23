@@ -6,7 +6,7 @@ ZEIYAN is a defensive Android security project intended to help users understand
 
 ## What is implemented now?
 
-The current Android preview is **ZEIYAN 0.1.0**. It performs local device-posture checks:
+The current Android preview is **ZEIYAN 0.2.0-dev**. It performs local device-posture checks and user-selected file hashing:
 
 - Android security patch date and approximate age.
 - Whether Android reports a secure screen lock.
@@ -14,13 +14,14 @@ The current Android preview is **ZEIYAN 0.1.0**. It performs local device-postur
 - A limited inventory of apps visible through the Android launcher query.
 - Granted sensitive permissions in those visible app packages.
 - Explainable findings and a user-triggered text report.
+- User-selected file metadata and SHA-256 inspection through Android's document picker (up to 100 MiB per file).
 - An offline, rule-based Companion that explains selected findings.
 
 The app does not upload scan data. Its manifest does not request Internet access.
 
 ## Important detection limits
 
-ZEIYAN 0.1 is **not a full antivirus scanner**. It does not inspect every installed package, private app directories, APK contents, running processes, or network traffic. It has no malware signature database or online threat-intelligence feed yet.
+ZEIYAN 0.1 is **not a full antivirus scanner**. It does not inspect every installed package, private app directories of other apps, running processes, or network traffic. File inspection currently calculates SHA-256 only; it does not compare hashes against a threat database and cannot issue a malware verdict.
 
 Android's sandbox and package-visibility rules limit what an ordinary app can inspect. A sensitive permission is not proof that an app is malicious, and no findings do not prove that a device is malware-free.
 
@@ -57,7 +58,7 @@ Full instructions: [docs/BUILD-AND-INSTALL.md](docs/BUILD-AND-INSTALL.md).
 
 ## Planned work
 
-1. User-selected file checks and SHA-256 calculation.
+1. Threat-indicator database with provenance and hash matching.
 2. Signed threat-indicator feeds with provenance.
 3. Authenticated backend and opt-in telemetry.
 4. Online AI Companion with API keys kept on the backend.
