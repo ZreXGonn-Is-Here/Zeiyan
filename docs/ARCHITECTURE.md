@@ -26,7 +26,7 @@ ZEIYAN combines local Android checks, a consent-gated analysis service, curated 
 - Seven-day report retention and per-device report cap.
 - Health endpoint, security headers, request-size limit, and rate limits.
 
-The prototype uses a local JSON store and is single-process only. It is not production-ready and is not yet connected to the Android app.
+The prototype uses a local JSON store and is single-process only. It is not production-ready and is not yet connected to the Android app. The deterministic analysis is a small rule set, not AI and not a malware verdict.
 
 ## Three analysis layers
 
