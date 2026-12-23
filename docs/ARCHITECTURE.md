@@ -1,77 +1,42 @@
-# ZEIYAN Architecture (Initial Plan)
+# ZEIYAN System Architecture
 
-## 1. Android application
+## Goal
 
-The Android app is the user-facing security agent.
+ZEIYAN combines local Android checks, a consent-gated analysis service, curated threat intelligence, and an AI explanation layer. It is a security triage assistant, not a promise to detect every threat.
 
-Responsibilities:
-- Show device security overview and scan history.
-- Run local checks using documented Android APIs.
-- Request permissions only when a feature needs them.
-- Explain what each permission enables.
-- Send only minimized, consented findings to the backend.
-- Host Zeiyan Companion, the context-aware help chat.
+## Data flow
 
-The app must respect Android's application sandbox. It must not attempt to inspect other apps' private data or bypass operating-system protections.
+1. Android performs checks using documented APIs. A user explicitly selects a file or APK when content inspection is needed.
+2. A consent screen previews the exact fields and destination before upload. Local-only checks remain available.
+3. The API gateway authenticates an enrolled client, validates schemas and size, rate-limits requests, and rejects unknown fields.
+4. Deterministic analysis checks hashes, signing-certificate metadata, package metadata, and curated indicators with provenance, timestamps, expiry, and confidence.
+5. Static-analysis workers may inspect user-submitted APKs or source archives only after explicit opt-in. Samples are untrusted: never execute them. Use file-size limits, type validation, isolated processing, timeouts, and automatic deletion.
+6. The AI analyst receives normalized findings and bounded excerpts, not unrestricted device access. It explains evidence, uncertainty, and safe next steps. AI is never the sole basis for a malware verdict or destructive action.
+7. Android presents evidence, severity, confidence, data sent, and user-controlled remediation.
 
-## 2. Detection pipeline
+## Three analysis layers
 
-Use layered detection rather than relying on a generative model alone:
+- Static analysis: metadata, manifest permissions, package/signing information, hashes, and safe parsing of user-selected APK/source files.
+- Threat intelligence: versioned indicators with provenance, confidence, first-seen/last-seen, expiry, and false-positive review.
+- AI reasoning: correlate deterministic findings, explain implications, identify missing evidence, and answer questions calmly.
 
-1. **Inventory checks** — installed-app metadata available to the app, package reputation indicators where permitted, and app installation/source signals where available.
-2. **Configuration checks** — Android version, patch level, enabled security settings, and user-visible special-access settings where accessible.
-3. **Indicator checks** — locally maintained or server-delivered hashes, domains, certificates, and other vetted indicators.
-4. **Behavior signals** — only signals exposed through approved APIs, explicit user reports, or an authorized device-management deployment.
-5. **Correlation** — combine independent signals, avoid treating one weak signal as proof.
-6. **Explanation** — produce evidence, severity, confidence, limitations, and safe next steps.
+## Collective intelligence
 
-## 3. Finding model
+An optional contribution flow may share only minimized indicators, such as a file hash and normalized detection metadata. It must not silently upload personal files, file paths, account identifiers, messages, photos, contacts, or raw device reports. Require separate opt-in, strip identifiers, document retention, and provide deletion and withdrawal paths. Aggregate low-volume reports before publishing shared indicators and review false positives.
 
-Every finding should contain:
-- Stable finding ID and timestamp.
-- Category and severity.
-- Evidence and the source API/check.
-- Confidence and known limitations.
-- Affected component, when known.
-- Recommended user-approved next step.
-- Scanner/rule version.
+## Initial API contract
 
-Suggested severity values: `INFO`, `LOW`, `MEDIUM`, `HIGH`, `CRITICAL`.
+- GET /health: service liveness only; contains no personal data.
+- Future authenticated endpoints must use versioned JSON schemas, explicit consent, request-size limits, rate limits, and audit-safe event IDs.
+- Do not accept arbitrary APK/code uploads in the initial API scaffold. Uploads require a separately reviewed isolated worker and retention policy.
 
-## 4. Backend
+## Trust boundaries
 
-Planned services:
-- Authenticated device enrollment.
-- API for receiving consented scan findings.
-- Storage with retention limits.
-- Threat-indicator and rule distribution.
-- Audit trail for security-related actions.
-- Optional AI explanation service.
+- Android sandbox: ZEIYAN cannot inspect arbitrary private app data or all network traffic.
+- Server: receives only fields the user approved and the client is permitted to read.
+- Samples: always untrusted; parse statically, never execute.
+- AI: probabilistic and untrusted. Validate output against a schema and keep recommendations non-destructive.
 
-Never send passwords, private messages, photos, or unrelated personal content as scan telemetry.
+## Deployment prerequisites
 
-## 5. Zeiyan Companion
-
-The chat assistant may explain:
-- What a finding means.
-- Why a permission or configuration matters.
-- What evidence was actually collected.
-- What the user can safely do next.
-
-The assistant must not invent scan results. If the app lacks the required data, it must say so.
-
-## 6. Response and remediation
-
-- No destructive action based only on AI-generated text.
-- Prefer reversible, OS-supported actions.
-- Explain the impact before asking for confirmation.
-- Require user confirmation for consequential changes.
-- Record an audit event for actions taken.
-
-## 7. Privacy and threat model
-
-Assume the device may contain sensitive personal information. Minimize collection, encrypt data in transit, protect credentials, restrict backend access, and define retention/deletion behavior before enabling telemetry.
-
-## 8. Platform limitations
-
-An ordinary Android app cannot provide unrestricted visibility into the operating system or other apps. Some checks vary by Android version, target SDK, distribution policy, and user-granted access. ZEIYAN must clearly label unavailable checks and never advertise universal detection.
+Before public deployment: TLS, real account/device enrollment, short-lived scoped tokens, persistent database, secrets manager, minimized request logging, retention/deletion jobs, abuse monitoring, dependency scanning, backup policy, privacy notice, and independent security review. Never put API keys in the Android app.
