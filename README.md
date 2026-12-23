@@ -17,11 +17,17 @@ The current Android preview is **ZEIYAN 0.2.0-dev**. It performs local device-po
 - User-selected file metadata and SHA-256 inspection through Android's document picker (up to 100 MiB per file).
 - An offline, rule-based Companion that explains selected findings.
 
-The app does not upload scan data. Its manifest does not request Internet access.
+The Android app does not upload scan data. Its manifest does not request Internet access.
+
+## Backend prototype
+
+A first Node.js API scaffold now lives in `server/`. It currently provides a health endpoint, security headers, a small JSON request limit, and basic rate limiting. The analysis endpoint intentionally returns HTTP 501: there is no device enrollment, file upload, database, telemetry collection, or AI provider connection yet.
+
+See [System Architecture](docs/ARCHITECTURE.md) and [server setup](server/README.md). Do not expose this prototype publicly.
 
 ## Important detection limits
 
-ZEIYAN 0.1 is **not a full antivirus scanner**. It does not inspect every installed package, private app directories of other apps, running processes, or network traffic. File inspection currently calculates SHA-256 only; it does not compare hashes against a threat database and cannot issue a malware verdict.
+ZEIYAN is not a full antivirus scanner. It does not inspect every installed package, private app directories of other apps, running processes, or all network traffic. File inspection currently calculates SHA-256 only; it does not compare hashes against a threat database and cannot issue a malware verdict.
 
 Android's sandbox and package-visibility rules limit what an ordinary app can inspect. A sensitive permission is not proof that an app is malicious, and no findings do not prove that a device is malware-free.
 
@@ -48,21 +54,24 @@ Full instructions: [docs/BUILD-AND-INSTALL.md](docs/BUILD-AND-INSTALL.md).
 - Gradle 9.6.0.
 - JDK 17.
 - Compile SDK 36, target SDK 36, minimum SDK 26.
+- Node.js backend prototype.
 - GitHub Actions for debug APK builds.
 
 ## Repository structure
 
-- \`android-agent/\` — Android app and local checks.
-- \`.github/workflows/\` — CI workflow that creates a debug APK.
-- \`docs/\` — architecture, scope, build instructions, privacy, and roadmap.
+- `android-agent/` — Android app and local checks.
+- `server/` — Node.js API prototype.
+- `.github/workflows/` — CI workflow that creates a debug APK.
+- `docs/` — architecture, scope, build instructions, privacy, and roadmap.
 
 ## Planned work
 
-1. Threat-indicator database with provenance and hash matching.
-2. Signed threat-indicator feeds with provenance.
-3. Authenticated backend and opt-in telemetry.
+1. Signed threat-indicator feeds with provenance and hash matching.
+2. Authenticated device enrollment and explicit opt-in data transfer.
+3. Safe static-analysis worker for user-selected samples.
 4. Online AI Companion with API keys kept on the backend.
-5. Broader defensive checks using documented Android APIs.
+5. Privacy-preserving, opt-in collective intelligence.
+6. Broader defensive checks using documented Android APIs.
 
 See [docs/ROADMAP.md](docs/ROADMAP.md).
 
@@ -79,4 +88,4 @@ See [docs/PRIVACY.md](docs/PRIVACY.md).
 
 ## Development status
 
-Early preview. Debug builds are for testing and are not release-signed production packages.
+Early preview. Android debug builds are for testing and are not release-signed production packages. The backend is a local prototype and is not ready for public deployment.
