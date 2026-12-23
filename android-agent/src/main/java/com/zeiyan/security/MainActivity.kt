@@ -64,7 +64,7 @@ class MainActivity : Activity() {
         page.addView(space(12))
         page.addView(
             label(
-                "Pahami kondisi perangkat. Periksa risiko yang dapat diakses Android.",
+                "Pahami kondisi perangkat. Periksa risiko yang dapat diakses Android, lalu analisis teks kode yang kamu pilih sendiri.",
                 16f,
                 primaryText,
                 false
@@ -85,7 +85,7 @@ class MainActivity : Activity() {
         intro.addView(space(8))
         intro.addView(
             label(
-                "Pemeriksaan berjalan di perangkat. Versi ini tidak mengirim data dan tidak melakukan pemantauan tersembunyi.",
+                "Pemeriksaan lokal tidak diunggah otomatis. Analisis kode hanya mengirim file teks yang dipilih setelah persetujuan.",
                 13f,
                 mutedText,
                 false
@@ -111,6 +111,26 @@ class MainActivity : Activity() {
             startActivity(Intent(this, FileInspectorActivity::class.java))
         }
         page.addView(fileButton, matchWrapWithTop(8))
+
+        val serverButton = actionButton(
+            "PENGATURAN SERVER",
+            surfaceAlt,
+            primaryText
+        )
+        serverButton.setOnClickListener {
+            startActivity(Intent(this, ServerSettingsActivity::class.java))
+        }
+        page.addView(serverButton, matchWrapWithTop(8))
+
+        val codeButton = actionButton(
+            "ANALISIS KODE TERPILIH",
+            surfaceAlt,
+            primaryText
+        )
+        codeButton.setOnClickListener {
+            startActivity(Intent(this, SourceCodeAnalyzerActivity::class.java))
+        }
+        page.addView(codeButton, matchWrapWithTop(8))
 
         if (scanError != null) {
             val errorCard = card()
@@ -149,7 +169,7 @@ class MainActivity : Activity() {
         page.addView(space(12))
         page.addView(
             label(
-                "ZEIYAN 0.1.0 • LOCAL PREVIEW • Tidak ada jaminan deteksi 100%.",
+                "ZEIYAN 0.3.0-dev • LOCAL + SERVER PREVIEW • Tidak ada jaminan deteksi 100%.",
                 11f,
                 mutedText
             ),
