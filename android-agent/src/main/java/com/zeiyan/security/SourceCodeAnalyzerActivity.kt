@@ -46,7 +46,7 @@ class SourceCodeAnalyzerActivity : Activity() {
         val page = LinearLayout(this).apply {
             orientation = LinearLayout.VERTICAL
             setPadding(dp(18), dp(22), dp(18), dp(28))
-            setBackgroundColor(background)
+            setBackgroundColor(this@SourceCodeAnalyzerActivity.background)
         }
         page.addView(text("ANALISIS KODE STATIS", 22f, accent, true), match())
         page.addView(space(8))
