@@ -23,7 +23,7 @@ The Android app does not upload scan data. Its manifest does not request Interne
 
 A Node.js API scaffold now supports one-time device enrollment, hashed bearer-token storage, consent-gated normalized scan reports, device-scoped report listing/deletion, token revocation, seven-day report retention, and a deterministic advisory analyzer for Android posture signals.
 
-The backend is **not yet connected to the Android app**. It uses a local JSON file and is single-process only. Keep it bound to localhost during development; it is not ready for public deployment. No APK/source uploads, remote AI, or threat-intelligence verdicts are enabled. The risk score is a prioritization heuristic, not a probability or malware verdict.
+The backend is **not yet connected to the Android app**. It uses a local JSON file and is single-process only. Keep it bound to localhost during development; it is not ready for public deployment. A consent-gated endpoint can scan user-submitted source-code text with a small static ruleset; it does not execute or retain the text. APK/binary scanning, remote AI, and threat-intelligence verdicts are not enabled. The risk score is a prioritization heuristic, not a probability or malware verdict.
 
 - [Backend setup and API](server/README.md)
 - [System architecture](docs/ARCHITECTURE.md)
