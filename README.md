@@ -46,7 +46,7 @@ Full instructions: [docs/BUILD-AND-INSTALL.md](docs/BUILD-AND-INSTALL.md).
 - Android Gradle Plugin 9.6.0.
 - Gradle 9.9.3.
 - JDK 17.
-- Compile SDK 37, target SDK 36, minimum SDK 26.
+- Compile SDK 36, target SDK 36, minimum SDK 26.
 - GitHub Actions for debug APK builds.
 
 ## Repository structure
