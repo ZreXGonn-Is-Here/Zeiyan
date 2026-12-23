@@ -51,8 +51,8 @@ Termux di sini dipakai untuk mengelola source. Build APK utama dilakukan oleh Gi
 - Target SDK: API 36
 - Build Tools: 36.0.0
 - JDK: 17
-- Android Gradle Plugin: 9.6.0
-- Gradle: 9.9.3
+- Android Gradle Plugin: 9.5.0
+- Gradle: 9.6.0
 
 ## Jika workflow gagal
 
