@@ -40,6 +40,7 @@ jobs:
           node --check src/store.mjs
           node --check src/validation.mjs
           node --check src/analyzer.mjs
+          node --check src/code-analyzer.mjs
           node --check src/admin.mjs
 
       - name: Run validation tests
