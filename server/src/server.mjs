@@ -1,32 +1,251 @@
 import express from "express";
 import helmet from "helmet";
 import { rateLimit } from "express-rate-limit";
+import { randomBytes, createHash, timingSafeEqual, randomUUID } from "node:crypto";
+import { readStore, updateStore } from "./store.mjs";
+import { normalizeReportPayload } from "./validation.mjs";
 
 const app = express();
 const port = Number(process.env.PORT || 8787);
 const host = process.env.HOST || "127.0.0.1";
+const REPORT_RETENTION_DAYS = 7;
+const MAX_REPORTS_PER_DEVICE = 100;
+const MAX_REPORTS_TOTAL = 10_000;
 
 app.disable("x-powered-by");
 app.use(helmet());
-app.use(express.json({ limit: "32kb", strict: true }));
-app.use(rateLimit({ windowMs: 60_000, limit: 60, standardHeaders: "draft-8", legacyHeaders: false }));
+app.use(express.json({ limit: "64kb", strict: true }));
+app.use(rateLimit({
+  windowMs: 60_000,
+  limit: 60,
+  standardHeaders: "draft-8",
+  legacyHeaders: false
+}));
+
+const enrollmentLimiter = rateLimit({
+  windowMs: 15 * 60_000,
+  limit: 5,
+  standardHeaders: "draft-8",
+  legacyHeaders: false,
+  message: { error: "enrollment_rate_limited" }
+});
+
+function digest(value) {
+  return createHash("sha256").update(value, "utf8").digest("hex");
+}
+
+function safeDigestEqual(left, right) {
+  if (typeof left !== "string" || typeof right !== "string" || left.length !== 64 || right.length !== 64) return false;
+  return timingSafeEqual(Buffer.from(left, "hex"), Buffer.from(right, "hex"));
+}
+
+function pruneExpiredReports(store) {
+  const now = Date.now();
+  store.reports = store.reports.filter((report) => Date.parse(report.expiresAt) > now);
+}
+
+function requireDevice(req, res, next) {
+  const header = req.get("authorization") || "";
+  const match = header.match(/^Bearer ([A-Za-z0-9_-]{40,100})$/);
+  if (!match) return res.status(401).json({ error: "device_authentication_required" });
+
+  const tokenHash = digest(match[1]);
+  readStore()
+    .then((store) => {
+      const device = store.devices.find((item) =>
+        item.revokedAt === null && safeDigestEqual(item.tokenDigest, tokenHash)
+      );
+      if (!device) return res.status(401).json({ error: "invalid_or_revoked_device_token" });
+      req.device = { id: device.id, label: device.label };
+      next();
+    })
+    .catch(next);
+}
 
 app.get("/health", (_req, res) => {
-  res.status(200).json({ service: "zeiyan-security-api", status: "ok", stage: "prototype", analysisEnabled: false });
+  res.status(200).json({
+    service: "zeiyan-security-api",
+    status: "ok",
+    stage: "prototype",
+    deviceEnrollment: true,
+    reportIngestion: true,
+    aiEnabled: false,
+    fileUploadEnabled: false
+  });
 });
 
-// No upload or AI endpoint is enabled in this prototype.
-// Those features require enrollment, explicit consent, isolated processing,
-// retention/deletion controls, and a reviewed analysis pipeline.
-app.post("/v1/analyze", (_req, res) => {
-  res.status(501).json({ error: "not_implemented", message: "Remote analysis is not enabled. Local checks remain available." });
+app.post("/v1/enroll", enrollmentLimiter, async (req, res, next) => {
+  try {
+    const body = req.body;
+    if (!body || typeof body !== "object" || Array.isArray(body) ||
+        Object.keys(body).length !== 2 ||
+        typeof body.enrollmentCode !== "string" ||
+        typeof body.deviceLabel !== "string") {
+      return res.status(400).json({ error: "invalid_enrollment_request" });
+    }
+    const enrollmentCode = body.enrollmentCode.trim();
+    const label = body.deviceLabel.trim();
+    if (!/^[A-Za-z0-9_-]{24,100}$/.test(enrollmentCode) || label.length < 2 || label.length > 50) {
+      return res.status(400).json({ error: "invalid_enrollment_request" });
+    }
+
+    const token = randomBytes(32).toString("base64url");
+    const tokenDigest = digest(token);
+    const now = new Date();
+    const device = await updateStore((store) => {
+      const codeHash = digest(enrollmentCode);
+      const code = store.enrollmentCodes.find((item) =>
+        item.usedAt === null && Date.parse(item.expiresAt) > now.getTime() &&
+        safeDigestEqual(item.digest, codeHash)
+      );
+      if (!code) return null;
+      code.usedAt = now.toISOString();
+      const created = {
+        id: randomUUID(),
+        label,
+        tokenDigest,
+        enrolledAt: now.toISOString(),
+        revokedAt: null
+      };
+      store.devices.push(created);
+      return { id: created.id, label: created.label, enrolledAt: created.enrolledAt };
+    });
+
+    if (!device) return res.status(403).json({ error: "invalid_expired_or_used_enrollment_code" });
+    return res.status(201).json({
+      device,
+      accessToken: token,
+      tokenType: "Bearer",
+      warning: "Store this token securely. It is shown only once and cannot be recovered."
+    });
+  } catch (error) {
+    next(error);
+  }
 });
+
+app.post("/v1/reports", requireDevice, async (req, res, next) => {
+  try {
+    const scan = normalizeReportPayload(req.body);
+    const createdAt = new Date();
+    const report = await updateStore((store) => {
+      pruneExpiredReports(store);
+      if (store.reports.length >= MAX_REPORTS_TOTAL) {
+        const error = new Error("report_capacity_reached");
+        error.status = 503;
+        throw error;
+      }
+      const own = store.reports.filter((item) => item.deviceId === req.device.id);
+      if (own.length >= MAX_REPORTS_PER_DEVICE) {
+        own.sort((a, b) => Date.parse(a.createdAt) - Date.parse(b.createdAt));
+        const oldest = own[0];
+        store.reports = store.reports.filter((item) => item.id !== oldest.id);
+      }
+      const item = {
+        id: randomUUID(),
+        deviceId: req.device.id,
+        createdAt: createdAt.toISOString(),
+        expiresAt: new Date(createdAt.getTime() + REPORT_RETENTION_DAYS * 86_400_000).toISOString(),
+        scan
+      };
+      store.reports.push(item);
+      return item;
+    });
+    return res.status(201).json({
+      reportId: report.id,
+      createdAt: report.createdAt,
+      expiresAt: report.expiresAt,
+      storedFields: ["scan timestamp", "Android version facts", "normalized findings"],
+      notice: "No APK, source code, raw file, or personal media was uploaded."
+    });
+  } catch (error) {
+    if (error.message?.startsWith("invalid_") || error.message === "explicit_consent_required" ||
+        error.message === "unsupported_scan_schema") {
+      return res.status(400).json({ error: error.message });
+    }
+    next(error);
+  }
+});
+
+app.get("/v1/reports", requireDevice, async (req, res, next) => {
+  try {
+    const reports = await updateStore((store) => {
+      pruneExpiredReports(store);
+      return store.reports
+        .filter((item) => item.deviceId === req.device.id)
+        .sort((a, b) => Date.parse(b.createdAt) - Date.parse(a.createdAt))
+        .map((item) => ({
+          id: item.id,
+          createdAt: item.createdAt,
+          expiresAt: item.expiresAt,
+          findingCount: item.scan.findings.length
+        }));
+    });
+    return res.json({ reports });
+  } catch (error) {
+    next(error);
+  }
+});
+
+app.get("/v1/reports/:reportId", requireDevice, async (req, res, next) => {
+  try {
+    const store = await readStore();
+    const report = store.reports.find((item) =>
+      item.id === req.params.reportId && item.deviceId === req.device.id &&
+      Date.parse(item.expiresAt) > Date.now()
+    );
+    if (!report) return res.status(404).json({ error: "report_not_found" });
+    return res.json({ report });
+  } catch (error) {
+    next(error);
+  }
+});
+
+app.delete("/v1/reports/:reportId", requireDevice, async (req, res, next) => {
+  try {
+    const deleted = await updateStore((store) => {
+      const before = store.reports.length;
+      store.reports = store.reports.filter((item) =>
+        !(item.id === req.params.reportId && item.deviceId === req.device.id)
+      );
+      return before !== store.reports.length;
+    });
+    if (!deleted) return res.status(404).json({ error: "report_not_found" });
+    return res.status(200).json({ deleted: true });
+  } catch (error) {
+    next(error);
+  }
+});
+
+app.post("/v1/device/revoke", requireDevice, async (req, res, next) => {
+  try {
+    await updateStore((store) => {
+      const device = store.devices.find((item) => item.id === req.device.id);
+      if (device) device.revokedAt = new Date().toISOString();
+    });
+    return res.json({ revoked: true, message: "This device token can no longer access ZEIYAN." });
+  } catch (error) {
+    next(error);
+  }
+});
+
+// Remote AI analysis and arbitrary file upload are intentionally disabled.
+app.post("/v1/analyze", (_req, res) => {
+  res.status(501).json({
+    error: "not_implemented",
+    message: "Remote analysis is not enabled. Reports are stored only as consented normalized findings."
+  });
+});
+
+app.use((_req, res) => res.status(404).json({ error: "not_found" }));
 
 app.use((err, _req, res, _next) => {
   if (err instanceof SyntaxError && "body" in err) return res.status(400).json({ error: "invalid_json" });
   if (err?.type === "entity.too.large") return res.status(413).json({ error: "request_too_large" });
-  console.error("request_failed", { name: err?.name || "Error" });
-  return res.status(500).json({ error: "internal_error" });
+  const status = Number.isInteger(err?.status) ? err.status : 500;
+  if (status >= 500) console.error("request_failed", { name: err?.name || "Error", code: err?.message || "unknown" });
+  return res.status(status).json({ error: status === 503 ? "service_capacity_reached" : "internal_error" });
 });
 
-app.listen(port, host, () => console.log("ZEIYAN API prototype listening on http://" + host + ":" + port));
+app.listen(port, host, () => {
+  console.log("ZEIYAN API prototype listening on http://" + host + ":" + port);
+});
