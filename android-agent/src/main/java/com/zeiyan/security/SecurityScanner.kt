@@ -8,6 +8,7 @@ import android.content.pm.PackageManager
 import android.os.Build
 import android.provider.Settings
 import java.time.LocalDate
+import java.time.Instant
 import java.time.ZoneId
 import java.time.format.DateTimeFormatter
 import java.time.temporal.ChronoUnit
@@ -32,10 +33,14 @@ data class SecurityFinding(
 
 data class ScanReport(
     val scannedAt: String,
+    val scannedAtIso: String,
     val deviceName: String,
     val androidVersion: String,
     val apiLevel: Int,
     val securityPatch: String,
+    val secureLockEnabled: Boolean?,
+    val developerOptionsEnabled: Boolean?,
+    val adbEnabled: Boolean?,
     val patchAgeDays: Long?,
     val visibleLauncherApps: Int,
     val appsWithGrantedSensitivePermissions: Int,
@@ -111,7 +116,8 @@ object SecurityScanner {
         }
 
         val keyguard = context.getSystemService(Context.KEYGUARD_SERVICE) as? KeyguardManager
-        val secureLock = runCatching { keyguard?.isDeviceSecure == true }.getOrDefault(false)
+        val secureLockState = runCatching { keyguard?.isDeviceSecure }.getOrNull()
+        val secureLock = secureLockState == true
         if (secureLock) {
             findings += SecurityFinding(
                 id = "device.lock.enabled",
@@ -199,13 +205,18 @@ object SecurityScanner {
         val androidVersion = "Android " + Build.VERSION.RELEASE
         val timestamp = DateTimeFormatter.ofPattern("dd MMM yyyy, HH:mm", Locale("id", "ID"))
             .format(java.time.ZonedDateTime.now(ZoneId.systemDefault()))
+        val timestampIso = Instant.now().toString()
 
         return ScanReport(
             scannedAt = timestamp,
+            scannedAtIso = timestampIso,
             deviceName = deviceName,
             androidVersion = androidVersion,
             apiLevel = Build.VERSION.SDK_INT,
             securityPatch = patch.ifBlank { "Tidak dilaporkan" },
+            secureLockEnabled = secureLockState,
+            developerOptionsEnabled = developerSettings,
+            adbEnabled = adbEnabled,
             patchAgeDays = patchAge,
             visibleLauncherApps = launcherPackages.size,
             appsWithGrantedSensitivePermissions = appsWithSensitiveAccess,
