@@ -124,6 +124,61 @@ object ZeiyanBackendApi {
         return postJson(baseUrl, "/v1/analyze-code", payload, token)
     }
 
+    fun submitScanReport(context: Context, report: ScanReport): JSONObject {
+        val token = BackendSession.token(context) ?: error("Perangkat belum terdaftar ke server.")
+        val baseUrl = normalizeBaseUrl(BackendSession.baseUrl(context))
+
+        val deviceFacts = JSONObject()
+            .put("androidVersion", report.androidVersion)
+            .put("apiLevel", report.apiLevel)
+        if (report.securityPatch.matches(Regex("^\\d{4}-\\d{2}-\\d{2}$"))) {
+            deviceFacts.put("securityPatch", report.securityPatch)
+        }
+        report.secureLockEnabled?.let { deviceFacts.put("secureLockEnabled", it) }
+        report.developerOptionsEnabled?.let { deviceFacts.put("developerOptionsEnabled", it) }
+        report.adbEnabled?.let { deviceFacts.put("adbEnabled", it) }
+
+        val findings = org.json.JSONArray()
+        for (finding in report.findings) {
+            val category = when (finding.id) {
+                "system.patch.age", "system.patch.unknown" -> "patch"
+                "device.lock.enabled", "device.lock.missing" -> "screen_lock"
+                "device.developer_options" -> "developer_options"
+                "device.adb_enabled" -> "adb"
+                else -> "other"
+            }
+            val summary = (finding.explanation + " Bukti: " + finding.evidence).take(600)
+            findings.put(
+                JSONObject()
+                    .put("id", finding.id)
+                    .put("category", category)
+                    .put("severity", finding.severity.label.lowercase(java.util.Locale.ROOT))
+                    .put("title", finding.title.take(100))
+                    .put("summary", summary)
+                    .put("confidence", if (category == "other") "medium" else "high")
+                    .put("source", "local_check")
+            )
+        }
+
+        val scan = JSONObject()
+            .put("schemaVersion", 1)
+            .put("scannedAt", report.scannedAtIso)
+            .put("platform", "android")
+            .put("deviceFacts", deviceFacts)
+            .put("findings", findings)
+
+        val payload = JSONObject()
+            .put("consent", true)
+            .put("privacyNoticeVersion", "1")
+            .put("scan", scan)
+
+        val analysisResponse = postJson(baseUrl, "/v1/analyze", payload, token)
+        val storedResponse = postJson(baseUrl, "/v1/reports", payload, token)
+        return JSONObject()
+            .put("analysis", analysisResponse.optJSONObject("analysis") ?: JSONObject())
+            .put("storedReport", storedResponse)
+    }
+
     fun revoke(context: Context) {
         val token = BackendSession.token(context) ?: error("Tidak ada sesi perangkat.")
         val baseUrl = normalizeBaseUrl(BackendSession.baseUrl(context))
