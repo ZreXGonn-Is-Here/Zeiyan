@@ -30,7 +30,7 @@ The prototype uses a local JSON store and is single-process only. It is not prod
 
 ## Three analysis layers
 
-- Static analysis: metadata, manifest permissions, package/signing information, hashes, and safe parsing of user-selected APK/source files.
+- Static analysis: currently includes heuristic scanning of user-submitted source text and normalized posture metadata. APK binary parsing, manifest extraction, package/signing analysis, and full code decompilation are future work.
 - Threat intelligence: versioned indicators with provenance, confidence, first-seen/last-seen, expiry, and false-positive review.
 - AI reasoning: correlate deterministic findings, explain implications, identify missing evidence, and answer questions calmly.
 
