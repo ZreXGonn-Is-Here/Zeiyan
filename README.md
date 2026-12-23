@@ -2,51 +2,80 @@
 
 **AI-Powered Android Device Security Intelligence**
 
-ZEIYAN is a defensive Android security project focused on helping users understand device risks, investigate suspicious indicators, and take safe, informed actions.
+ZEIYAN is a defensive Android security project intended to help users understand device risks, inspect evidence, and take safe actions without unnecessary panic.
 
-## Project goals
+## What is implemented now?
 
-- Detect a broad range of Android security risks that are accessible through documented Android APIs and user-granted permissions.
-- Explain findings with evidence, severity, confidence, and clear next steps.
-- Provide an in-app AI Companion that explains device status without causing unnecessary panic.
-- Support on-demand and scheduled checks where Android permits them.
-- Keep collection transparent, minimal, consent-based, and auditable.
+The current Android preview is **ZEIYAN 0.1.0**. It performs local device-posture checks:
 
-## Planned detection areas
+- Android security patch date and approximate age.
+- Whether Android reports a secure screen lock.
+- Developer options and ADB status where readable.
+- A limited inventory of apps visible through the Android launcher query.
+- Granted sensitive permissions in those visible app packages.
+- Explainable findings and a user-triggered text report.
+- An offline, rule-based Companion that explains selected findings.
 
-- Potentially malicious applications and known threat indicators.
-- Risky permissions, special access, and security-sensitive settings.
-- Suspicious app behavior observable through permitted APIs.
-- Network risk indicators from authorized, privacy-preserving checks.
-- Android version, security patch level, and known vulnerability exposure.
-- Phishing and unsafe-link indicators when the user submits or explicitly checks a URL.
-- Risky files in locations the app is allowed to inspect.
-- Privacy and configuration risks.
+The app does not upload scan data. Its manifest does not request Internet access.
 
-> **Important limitation:** Android's app sandbox and permission model prevent an ordinary app from inspecting everything on a device. ZEIYAN will report only what it can actually observe, distinguish confirmed evidence from suspicion, and never claim that a device is completely safe or infected without sufficient evidence.
+## Important detection limits
 
-## Architecture (planned)
+ZEIYAN 0.1 is **not a full antivirus scanner**. It does not inspect every installed package, private app directories, APK contents, running processes, or network traffic. It has no malware signature database or online threat-intelligence feed yet.
 
-- `android-agent/` — Kotlin Android app and local security checks.
-- `backend/` — authenticated API, event ingestion, and safe response orchestration.
-- `ai-scanner/` — deterministic rules, threat-indicator matching, and explainable analysis.
-- `dashboard/` — web-based security overview.
-- `docs/` — architecture, privacy, threat model, and development notes.
-- `.github/workflows/` — automated Android build workflow.
+Android's sandbox and package-visibility rules limit what an ordinary app can inspect. A sensitive permission is not proof that an app is malicious, and no findings do not prove that a device is malware-free.
 
-## Safety and privacy principles
+See [Detection Coverage](docs/DETECTION-COVERAGE.md) for the exact current scope.
 
-1. Explicit user consent and clear permission explanations.
-2. Data minimization; do not collect personal content unnecessarily.
-3. No stealth monitoring, permission bypasses, or unauthorized access.
-4. Findings must include evidence and uncertainty.
-5. AI may explain findings, but deterministic checks and validated policies control security decisions.
-6. Remediation must be user-approved, safe, and reversible wherever possible.
+## Build and install the APK
+
+The repository includes a GitHub Actions workflow named **ZEIYAN Android APK**.
+
+1. Open the repository's **Actions** tab.
+2. Select **ZEIYAN Android APK**.
+3. Open the latest run and wait for **Success**.
+4. Download the **zeiyan-debug-apk** artifact.
+5. Extract the ZIP and install the APK on an Android device.
+
+The workflow runs on pushes to main/master and can also be started manually. Artifacts are retained for 14 days.
+
+Full instructions: [docs/BUILD-AND-INSTALL.md](docs/BUILD-AND-INSTALL.md).
+
+## Build stack
+
+- Kotlin Android application.
+- Android Gradle Plugin 9.6.0.
+- Gradle 9.9.3.
+- JDK 17.
+- Compile SDK 37, target SDK 36, minimum SDK 26.
+- GitHub Actions for debug APK builds.
+
+## Repository structure
+
+- \`android-agent/\` — Android app and local checks.
+- \`.github/workflows/\` — CI workflow that creates a debug APK.
+- \`docs/\` — architecture, scope, build instructions, privacy, and roadmap.
+
+## Planned work
+
+1. User-selected file checks and SHA-256 calculation.
+2. Signed threat-indicator feeds with provenance.
+3. Authenticated backend and opt-in telemetry.
+4. Online AI Companion with API keys kept on the backend.
+5. Broader defensive checks using documented Android APIs.
+
+See [docs/ROADMAP.md](docs/ROADMAP.md).
+
+## Privacy and safety principles
+
+1. Explicit consent and clear permission explanations.
+2. Data minimization and local-first checks.
+3. No stealth monitoring or permission bypasses.
+4. Evidence and uncertainty shown with each finding.
+5. AI explanations do not independently authorize security actions.
+6. Remediation should be user-approved and reversible.
+
+See [docs/PRIVACY.md](docs/PRIVACY.md).
 
 ## Development status
 
-Early project scaffold. Components are planned and are not yet implemented. Do not treat this repository as a functioning antivirus or device-protection product.
-
-## License
-
-Not selected yet.
+Early preview. Debug builds are for testing and are not release-signed production packages.
