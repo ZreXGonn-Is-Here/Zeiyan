@@ -4,7 +4,8 @@ plugins {
 
 android {
     namespace = "com.zeiyan.security"
-    compileSdk = 37
+    compileSdk = 36
+    buildToolsVersion = "36.0.0"
 
     defaultConfig {
         applicationId = "com.zeiyan.security"
