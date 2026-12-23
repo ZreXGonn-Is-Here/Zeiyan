@@ -102,6 +102,16 @@ class MainActivity : Activity() {
         scanButton.setOnClickListener { runScan() }
         page.addView(scanButton, matchWrapWithTop(12))
 
+        val fileButton = actionButton(
+            "PERIKSA FILE YANG DIPILIH",
+            surfaceAlt,
+            primaryText
+        )
+        fileButton.setOnClickListener {
+            startActivity(Intent(this, FileInspectorActivity::class.java))
+        }
+        page.addView(fileButton, matchWrapWithTop(8))
+
         if (scanError != null) {
             val errorCard = card()
             errorCard.addView(label("PEMERIKSAAN GAGAL", 12f, danger, true))
