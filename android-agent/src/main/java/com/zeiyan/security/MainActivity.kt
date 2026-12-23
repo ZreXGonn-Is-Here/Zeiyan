@@ -10,6 +10,7 @@ import android.os.Bundle
 import android.view.ViewGroup
 import android.view.inputmethod.EditorInfo
 import android.widget.Button
+import android.widget.CheckBox
 import android.widget.EditText
 import android.widget.LinearLayout
 import android.widget.ScrollView
@@ -25,6 +26,9 @@ class MainActivity : Activity() {
     private var report: ScanReport? = null
     private var scanning = false
     private var scanError: String? = null
+    private var reportUploadConsent = false
+    private var uploadingReport = false
+    private var reportUploadStatus: String? = null
 
     private val background = Color.rgb(10, 17, 26)
     private val surface = Color.rgb(18, 30, 42)
@@ -261,6 +265,95 @@ class MainActivity : Activity() {
         val shareButton = actionButton("BAGIKAN LAPORAN TEKS", surfaceAlt, primaryText)
         shareButton.setOnClickListener { shareReport(data) }
         page.addView(shareButton, matchWrapWithTop(10))
+
+        val uploadCard = card()
+        uploadCard.addView(label("ANALISIS SERVER ZEIYAN", 12f, accent, true))
+        uploadCard.addView(space(7))
+        uploadCard.addView(
+            label(
+                "Data yang dikirim: versi Android, API level, tanggal security patch, status kunci layar, developer options, USB debugging, serta kategori, tingkat, judul, dan ringkasan temuan.",
+                13f,
+                primaryText
+            )
+        )
+        uploadCard.addView(space(6))
+        uploadCard.addView(
+            label(
+                "Tidak dikirim: nama/model perangkat, daftar nama aplikasi, file atau hash file, pesan, foto, kontak, maupun source code. Laporan server disimpan maksimal 7 hari.",
+                12f,
+                mutedText
+            )
+        )
+        val hasSession = BackendSession.hasSession(this)
+        if (!hasSession) {
+            uploadCard.addView(space(8))
+            uploadCard.addView(label("Perangkat belum terdaftar ke server.", 12f, warning, true))
+            val openSettings = actionButton("BUKA PENGATURAN SERVER", surfaceAlt, primaryText)
+            openSettings.setOnClickListener {
+                startActivity(Intent(this, ServerSettingsActivity::class.java))
+            }
+            uploadCard.addView(openSettings, matchWrapWithTop(6))
+        }
+        val uploadConsent = CheckBox(this).apply {
+            text = "Saya setuju mengirim ringkasan pemeriksaan ini ke server ZEIYAN."
+            setTextColor(primaryText)
+            buttonTintList = ColorStateList.valueOf(accent)
+            textSize = 13f
+            isChecked = reportUploadConsent
+            setOnCheckedChangeListener { _, checked ->
+                reportUploadConsent = checked
+                uploadButton.isEnabled = checked && hasSession && !uploadingReport
+            }
+        }
+        uploadCard.addView(uploadConsent, matchWrapWithTop(8))
+
+        val uploadButton = actionButton(
+            if (uploadingReport) "MENGIRIM LAPORAN..." else "KIRIM RINGKASAN KE SERVER",
+            if (reportUploadConsent && hasSession && !uploadingReport) accent else surfaceAlt,
+            if (reportUploadConsent && hasSession && !uploadingReport) Color.rgb(7, 24, 28) else mutedText
+        )
+        uploadButton.isEnabled = reportUploadConsent && hasSession && !uploadingReport
+        uploadButton.setOnClickListener {
+            if (!reportUploadConsent || uploadingReport) return@setOnClickListener
+            if (!BackendSession.hasSession(this)) {
+                reportUploadStatus = "Sesi server tidak tersedia. Daftarkan ulang perangkat."
+                reportUploadConsent = false
+                render()
+                return@setOnClickListener
+            }
+            uploadingReport = true
+            reportUploadStatus = "Mengirim data yang sudah dijelaskan di atas..."
+            render()
+            executor.execute {
+                val result = runCatching {
+                    ZeiyanBackendApi.submitScanReport(this@MainActivity, data)
+                }
+                runOnUiThread {
+                    uploadingReport = false
+                    reportUploadConsent = false
+                    reportUploadStatus = result.fold(
+                        onSuccess = { response ->
+                            val analysis = response.optJSONObject("analysis")
+                            val stored = response.optJSONObject("storedReport")
+                            val reportId = stored?.optString("reportId").orEmpty()
+                            val score = analysis?.optInt("riskScore", -1) ?: -1
+                            val band = analysis?.optString("riskBand").orEmpty()
+                            "Terkirim. Analisis aturan server: skor $score/100 ($band). ID laporan: $reportId. Ini bukan verdict malware."
+                        },
+                        onFailure = { error ->
+                            "Pengiriman gagal: " + (error.message ?: "Kesalahan server.")
+                        }
+                    )
+                    render()
+                }
+            }
+        }
+        uploadCard.addView(uploadButton, matchWrapWithTop(8))
+        reportUploadStatus?.let {
+            uploadCard.addView(space(8))
+            uploadCard.addView(label(it, 12f, primaryText))
+        }
+        page.addView(uploadCard, matchWrapWithTop(12))
     }
 
     private fun addCompanion(page: LinearLayout) {
