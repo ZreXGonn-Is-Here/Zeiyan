@@ -28,20 +28,31 @@
 - [ ] Keep false-positive reporting and review process.
 - [ ] Avoid treating a single weak indicator as confirmed malware.
 
-## 0.4 — Backend and online Companion
+## 0.4 — Backend foundation
 
-- [ ] Create authenticated device enrollment.
-- [ ] Add minimal telemetry ingestion with explicit opt-in.
-- [ ] Add rate-limited AI explanation API.
-- [ ] Keep provider API keys on the server, never inside the APK.
-- [ ] Pass only selected findings and device facts to the chat context.
+- [x] Document client/server trust boundaries and analysis pipeline.
+- [x] Add a Node.js API prototype with health endpoint, security headers, JSON size limit, and rate limiting.
+- [ ] Create authenticated device enrollment and scoped tokens.
+- [ ] Define versioned consent and telemetry schemas.
+- [ ] Add persistent storage, retention, and deletion controls.
+- [ ] Add deterministic indicator lookup API.
+- [ ] Keep API keys on the server, never inside the APK.
+
+## 0.5 — Static analysis and AI Companion
+
+- [ ] Add an isolated, non-executing static-analysis worker for user-selected APK/source samples.
+- [ ] Add curated hash, certificate, and domain intelligence with provenance.
+- [ ] Add rate-limited AI explanation API using normalized findings only.
+- [ ] Pass only user-approved findings and device facts to AI context.
+- [ ] Validate AI output and prevent AI from triggering destructive actions.
 - [ ] Clearly label offline fallback and online AI availability.
 
-## 0.5 — Wider defensive coverage
+## 0.6 — Collective intelligence and wider coverage
 
-- [ ] Evaluate Android-supported network protection options and their consent requirements.
+- [ ] Add separate opt-in contribution of minimized indicators.
+- [ ] Add false-positive review and indicator withdrawal.
+- [ ] Evaluate Android-supported network protection options and consent requirements.
 - [ ] Add URL checks only when the user submits a URL or explicitly enables a documented feature.
-- [ ] Add configuration checks where public APIs provide reliable evidence.
 - [ ] Add a dashboard after authentication, authorization, and retention controls are ready.
 
 ## Release readiness
