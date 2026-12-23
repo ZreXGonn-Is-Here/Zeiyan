@@ -1,0 +1,8 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <color name="zeiyan_background">#0A111A</color>
+    <color name="zeiyan_surface">#121E2A</color>
+    <color name="zeiyan_accent">#6DE0CB</color>
+    <color name="zeiyan_text">#EAF1F7</color>
+    <color name="zeiyan_muted">#94A8B9</color>
+</resources>
