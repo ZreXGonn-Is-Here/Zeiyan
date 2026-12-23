@@ -4,9 +4,9 @@
 
 ZEIYAN is a defensive Android security project intended to help users understand device risks, inspect evidence, and take safe actions without unnecessary panic.
 
-## What is implemented now?
+## Current Android app
 
-The current Android preview is **ZEIYAN 0.2.0-dev**. It performs local device-posture checks and user-selected file hashing:
+The Android preview is **ZEIYAN 0.2.0-dev**. It performs local device-posture checks and user-selected file hashing:
 
 - Android security patch date and approximate age.
 - Whether Android reports a secure screen lock.
@@ -21,9 +21,14 @@ The Android app does not upload scan data. Its manifest does not request Interne
 
 ## Backend prototype
 
-A first Node.js API scaffold now lives in `server/`. It currently provides a health endpoint, security headers, a small JSON request limit, and basic rate limiting. The analysis endpoint intentionally returns HTTP 501: there is no device enrollment, file upload, database, telemetry collection, or AI provider connection yet.
+A Node.js API scaffold now supports one-time device enrollment, hashed bearer-token storage, consent-gated normalized scan reports, device-scoped report listing/deletion, token revocation, and seven-day report retention.
 
-See [System Architecture](docs/ARCHITECTURE.md) and [server setup](server/README.md). Do not expose this prototype publicly.
+The backend is **not yet connected to the Android app**. It uses a local JSON file and is single-process only. Keep it bound to localhost during development; it is not ready for public deployment. No APK/source uploads, remote AI, or threat-intelligence verdicts are enabled.
+
+- [Backend setup and API](server/README.md)
+- [System architecture](docs/ARCHITECTURE.md)
+- [Privacy model](docs/PRIVACY.md)
+- [Roadmap](docs/ROADMAP.md)
 
 ## Important detection limits
 
@@ -31,7 +36,7 @@ ZEIYAN is not a full antivirus scanner. It does not inspect every installed pack
 
 Android's sandbox and package-visibility rules limit what an ordinary app can inspect. A sensitive permission is not proof that an app is malicious, and no findings do not prove that a device is malware-free.
 
-See [Detection Coverage](docs/DETECTION-COVERAGE.md) for the exact current scope.
+See [Detection Coverage](docs/DETECTION-COVERAGE.md) for the exact Android detection scope.
 
 ## Build and install the APK
 
@@ -55,25 +60,14 @@ Full instructions: [docs/BUILD-AND-INSTALL.md](docs/BUILD-AND-INSTALL.md).
 - JDK 17.
 - Compile SDK 36, target SDK 36, minimum SDK 26.
 - Node.js backend prototype.
-- GitHub Actions for debug APK builds.
+- GitHub Actions for Android builds and backend checks.
 
 ## Repository structure
 
 - `android-agent/` — Android app and local checks.
-- `server/` — Node.js API prototype.
-- `.github/workflows/` — CI workflow that creates a debug APK.
+- `server/` — Node.js API prototype and validation tests.
+- `.github/workflows/` — Android APK build and backend checks.
 - `docs/` — architecture, scope, build instructions, privacy, and roadmap.
-
-## Planned work
-
-1. Signed threat-indicator feeds with provenance and hash matching.
-2. Authenticated device enrollment and explicit opt-in data transfer.
-3. Safe static-analysis worker for user-selected samples.
-4. Online AI Companion with API keys kept on the backend.
-5. Privacy-preserving, opt-in collective intelligence.
-6. Broader defensive checks using documented Android APIs.
-
-See [docs/ROADMAP.md](docs/ROADMAP.md).
 
 ## Privacy and safety principles
 
@@ -84,8 +78,6 @@ See [docs/ROADMAP.md](docs/ROADMAP.md).
 5. AI explanations do not independently authorize security actions.
 6. Remediation should be user-approved and reversible.
 
-See [docs/PRIVACY.md](docs/PRIVACY.md).
-
 ## Development status
 
-Early preview. Android debug builds are for testing and are not release-signed production packages. The backend is a local prototype and is not ready for public deployment.
+Early preview. Android debug builds are for testing and are not release-signed production packages. The backend is a local prototype and is not a public production service.
