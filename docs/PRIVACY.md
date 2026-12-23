@@ -15,7 +15,7 @@ The Node.js prototype supports one-time enrollment and normalized scan-report st
 
 Before a report is accepted, the API requires an explicit consent field and a specific privacy-notice version. It accepts only allowlisted Android posture facts and concise findings. It rejects unknown fields.
 
-The backend does not accept APKs, source-code archives, raw files, file paths, serial numbers, messages, photos, contacts, passwords, or network captures. Reports expire after seven days. Enrolled devices can list and delete their own reports and revoke their own device token.
+The backend accepts normalized scan reports and, through a separate consent-gated endpoint, up to 48 KiB of source-code text deliberately submitted by the user for static rule analysis. Source text is processed in memory and is not saved in the report store. The backend does not accept APK binaries, source archives, raw files, file paths, serial numbers, messages, photos, contacts, passwords, or network captures. Users should remove embedded credentials and personal information before sending text. Reports expire after seven days. Enrolled devices can list and delete their own reports and revoke their own device token.
 
 The prototype stores reports in a local JSON file. It is single-process, has no encryption-at-rest layer, and must remain bound to localhost during development. This is not an approved public deployment.
 
@@ -34,7 +34,7 @@ No data should be sent in the background without the user's deliberate action.
 
 ## Future static analysis and AI
 
-APK/source analysis must be limited to files deliberately selected by the user and separately consented to. Samples must be parsed in an isolated worker and never executed. The AI service should receive normalized findings and bounded excerpts, not unrestricted device access or raw personal data.
+The current source-text analyzer is a limited prototype: it scans only text deliberately submitted by the user, does not execute code, and does not save the source text. APK/binary analysis is not implemented. Any future APK/source archive feature must be limited to user-selected files and separately consented to; samples must be parsed in an isolated worker and never executed. The AI service should receive normalized findings and bounded excerpts, not unrestricted device access or raw personal data.
 
 ## Secrets
 
