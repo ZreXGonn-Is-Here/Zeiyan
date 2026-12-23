@@ -279,7 +279,7 @@ class MainActivity : Activity() {
         uploadCard.addView(space(6))
         uploadCard.addView(
             label(
-                "Tidak dikirim: nama/model perangkat, daftar nama aplikasi, file atau hash file, pesan, foto, kontak, maupun source code. Laporan server disimpan maksimal 7 hari.",
+                "Tidak dikirim: nama/model perangkat, nama paket aplikasi, file atau hash file, pesan, foto, kontak, maupun source code. Ringkasan dapat memuat hitungan agregat aplikasi, tanpa nama aplikasi. Laporan server disimpan maksimal 7 hari.",
                 12f,
                 mutedText
             )
@@ -445,6 +445,8 @@ class MainActivity : Activity() {
         if (scanning) return
         scanning = true
         scanError = null
+        reportUploadConsent = false
+        reportUploadStatus = null
         render()
         executor.execute {
             try {
@@ -466,7 +468,7 @@ class MainActivity : Activity() {
 
     private fun shareReport(data: ScanReport) {
         val lines = mutableListOf<String>()
-        lines += "ZEIYAN 0.1.0 - LAPORAN PEMERIKSAAN LOKAL"
+        lines += "ZEIYAN 0.3.0-dev - LAPORAN PEMERIKSAAN LOKAL"
         lines += "Waktu: " + data.scannedAt
         lines += "Perangkat: " + data.deviceName
         lines += data.androidVersion + " (API " + data.apiLevel + ")"
