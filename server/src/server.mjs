@@ -4,6 +4,7 @@ import { rateLimit } from "express-rate-limit";
 import { randomBytes, createHash, timingSafeEqual, randomUUID } from "node:crypto";
 import { readStore, updateStore } from "./store.mjs";
 import { normalizeReportPayload } from "./validation.mjs";
+import { analyzeNormalizedScan } from "./analyzer.mjs";
 
 const app = express();
 const port = Number(process.env.PORT || 8787);
@@ -69,6 +70,7 @@ app.get("/health", (_req, res) => {
     stage: "prototype",
     deviceEnrollment: true,
     reportIngestion: true,
+    deterministicAnalysis: true,
     aiEnabled: false,
     fileUploadEnabled: false
   });
@@ -228,12 +230,22 @@ app.post("/v1/device/revoke", requireDevice, async (req, res, next) => {
   }
 });
 
-// Remote AI analysis and arbitrary file upload are intentionally disabled.
-app.post("/v1/analyze", (_req, res) => {
-  res.status(501).json({
-    error: "not_implemented",
-    message: "Remote analysis is not enabled. Reports are stored only as consented normalized findings."
-  });
+// Deterministic rules only. No AI provider or file-upload worker is connected.
+app.post("/v1/analyze", requireDevice, (req, res) => {
+  try {
+    const scan = normalizeReportPayload(req.body);
+    const analysis = analyzeNormalizedScan(scan);
+    return res.status(200).json({
+      analysis,
+      notice: "Advisory rule analysis only. No APK/source code was uploaded, and no malware verdict was determined."
+    });
+  } catch (error) {
+    if (error.message?.startsWith("invalid_") || error.message === "explicit_consent_required" ||
+        error.message === "unsupported_scan_schema") {
+      return res.status(400).json({ error: error.message });
+    }
+    return res.status(500).json({ error: "analysis_failed" });
+  }
 });
 
 app.use((_req, res) => res.status(404).json({ error: "not_found" }));
