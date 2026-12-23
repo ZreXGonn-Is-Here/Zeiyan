@@ -35,7 +35,7 @@ function digest(value) {
 }
 
 function safeDigestEqual(left, right) {
-  if (typeof left !== "string" || typeof right !== "string" || left.length !== 64 || right.length !== 64) return false;
+  if (typeof left !== "string" || typeof right !== "string" || !/^[a-f0-9]{64}$/i.test(left) || !/^[a-f0-9]{64}$/i.test(right)) return false;
   return timingSafeEqual(Buffer.from(left, "hex"), Buffer.from(right, "hex"));
 }
 
@@ -245,6 +245,20 @@ app.use((err, _req, res, _next) => {
   if (status >= 500) console.error("request_failed", { name: err?.name || "Error", code: err?.message || "unknown" });
   return res.status(status).json({ error: status === 503 ? "service_capacity_reached" : "internal_error" });
 });
+
+async function removeExpiredReports() {
+  await updateStore((store) => pruneExpiredReports(store));
+}
+
+void removeExpiredReports().catch((error) => {
+  console.error("initial_retention_sweep_failed", { name: error?.name || "Error" });
+});
+const retentionSweep = setInterval(() => {
+  void removeExpiredReports().catch((error) => {
+    console.error("retention_sweep_failed", { name: error?.name || "Error" });
+  });
+}, 60 * 60_000);
+retentionSweep.unref();
 
 app.listen(port, host, () => {
   console.log("ZEIYAN API prototype listening on http://" + host + ":" + port);
