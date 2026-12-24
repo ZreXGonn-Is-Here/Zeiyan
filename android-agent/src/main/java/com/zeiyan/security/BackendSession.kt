@@ -173,9 +173,11 @@ object ZeiyanBackendApi {
             .put("scan", scan)
 
         val analysisResponse = postJson(baseUrl, "/v1/analyze", payload, token)
+        val analystResponse = postJson(baseUrl, "/v1/analyst/plan", payload, token)
         val storedResponse = postJson(baseUrl, "/v1/reports", payload, token)
         return JSONObject()
             .put("analysis", analysisResponse.optJSONObject("analysis") ?: JSONObject())
+            .put("analystPlan", analystResponse.optJSONObject("plan") ?: JSONObject())
             .put("storedReport", storedResponse)
     }
 
