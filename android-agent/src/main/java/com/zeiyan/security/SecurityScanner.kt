@@ -329,13 +329,4 @@ object SecurityScanner {
         }
     }
 
-    private fun hasGrantedSensitivePermission(packageInfo: PackageInfo): Boolean {
-        val requested = packageInfo.requestedPermissions ?: return false
-        val flags = packageInfo.requestedPermissionsFlags ?: return false
-        return requested.indices.any { index ->
-            index < flags.size &&
-                requested[index] in sensitivePermissions &&
-                (flags[index] and PackageInfo.REQUESTED_PERMISSION_GRANTED) != 0
-        }
-    }
 }
