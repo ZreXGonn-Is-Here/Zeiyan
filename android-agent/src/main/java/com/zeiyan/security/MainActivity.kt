@@ -36,6 +36,7 @@ class MainActivity : Activity() {
     private var reportUploadStatus: String? = null
     private var analystPlanSummary: String? = null
     private var adaptiveScanPlan: AdaptiveScanPlan? = null
+    private var apkReviewContext: ApkReviewContext? = null
     private var assistantOpen = false
     private var assistantMessagesContainer: LinearLayout? = null
     private var assistantChatScroll: ScrollView? = null
@@ -623,7 +624,10 @@ class MainActivity : Activity() {
     private fun runAdaptiveAction(action: AdaptiveScanAction) {
         when (action) {
             AdaptiveScanAction.OPEN_FILE_INSPECTOR -> {
-                startActivity(Intent(this, FileInspectorActivity::class.java))
+                startActivityForResult(
+                    Intent(this, FileInspectorActivity::class.java),
+                    REQUEST_APK_REVIEW
+                )
             }
             AdaptiveScanAction.OPEN_SYSTEM_UPDATES -> {
                 openSettingsScreen("android.settings.SYSTEM_UPDATE_SETTINGS")
@@ -818,6 +822,25 @@ class MainActivity : Activity() {
         }
     }
 
+    @Deprecated("Platform activity result callback retained for broad Android compatibility")
+    override fun onActivityResult(requestCode: Int, resultCode: Int, data: Intent?) {
+        super.onActivityResult(requestCode, resultCode, data)
+        if (requestCode != REQUEST_APK_REVIEW || resultCode != RESULT_OK || data == null) return
+        val currentReport = report ?: return
+        val packageName = data.getStringExtra(FileInspectorActivity.EXTRA_APK_PACKAGE) ?: "Tidak diketahui"
+        apkReviewContext = ApkReviewContext(
+            packageName = packageName,
+            score = data.getIntExtra(FileInspectorActivity.EXTRA_APK_SCORE, 0),
+            riskBand = data.getStringExtra(FileInspectorActivity.EXTRA_APK_RISK_BAND) ?: "TIDAK DIKETAHUI",
+            evidenceStrength = data.getStringExtra(FileInspectorActivity.EXTRA_APK_EVIDENCE) ?: "TERBATAS",
+            matchedSignals = data.getStringArrayListExtra(FileInspectorActivity.EXTRA_APK_SIGNALS).orEmpty(),
+            correlatedPatterns = data.getStringArrayListExtra(FileInspectorActivity.EXTRA_APK_PATTERNS).orEmpty(),
+            coverageNote = data.getStringExtra(FileInspectorActivity.EXTRA_APK_COVERAGE) ?: "Cakupan tidak tersedia."
+        )
+        adaptiveScanPlan = AdaptiveScanPlanner.build(currentReport, apkReviewContext)
+        render()
+    }
+
     private fun runScan() {
         if (scanning) return
         scanning = true
@@ -826,11 +849,12 @@ class MainActivity : Activity() {
         reportUploadStatus = null
         analystPlanSummary = null
         adaptiveScanPlan = null
+        apkReviewContext = null
         render()
         executor.execute {
             try {
                 val result = SecurityScanner.scan(applicationContext)
-                val plan = AdaptiveScanPlanner.build(result)
+                val plan = AdaptiveScanPlanner.build(result, apkReviewContext)
                 runOnUiThread {
                     report = result
                     adaptiveScanPlan = plan
@@ -932,6 +956,10 @@ class MainActivity : Activity() {
 
     private fun matchWrapWithTop(top: Int): LinearLayout.LayoutParams {
         return matchWrap().apply { topMargin = dp(top) }
+    }
+
+    companion object {
+        private const val REQUEST_APK_REVIEW = 4207
     }
 
     override fun onDestroy() {
