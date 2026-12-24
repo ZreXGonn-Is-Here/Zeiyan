@@ -886,6 +886,7 @@ class MainActivity : Activity() {
         return panel
     }
 
+    // Every online turn receives one bounded snapshot of the latest app state.
     private fun buildAssistantSecurityContext(): String =
         AssistantContextEngine.build(
             report = report,
