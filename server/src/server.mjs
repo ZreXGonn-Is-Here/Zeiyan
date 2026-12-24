@@ -275,7 +275,7 @@ app.post("/v1/device/revoke", requireDevice, async (req, res, next) => {
   }
 });
 
-// Deterministic rules only. No AI provider or file-upload worker is connected.
+// Device-posture analysis remains deterministic; online chat is an optional consent-gated provider integration.
 app.post("/v1/analyze", requireDevice, (req, res) => {
   try {
     const scan = normalizeReportPayload(req.body);
