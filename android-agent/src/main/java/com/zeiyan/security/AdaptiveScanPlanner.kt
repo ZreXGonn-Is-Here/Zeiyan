@@ -74,7 +74,14 @@ object AdaptiveScanPlanner {
                             append(apkReview.correlatedPatterns.take(3).joinToString(" • "))
                             append(". ")
                         }
-                        append("ZEIYAN belum memeriksa reputasi URL atau perilaku runtime dan tidak menyarankan instalasi berdasarkan skor ini.")
+                        if (apkReview.matchedSignals.isNotEmpty()) {
+                            append("Indikator: ")
+                            append(apkReview.matchedSignals.take(3).joinToString(" • "))
+                            append(". ")
+                        }
+                        append("Cakupan: ")
+                        append(apkReview.coverageNote)
+                        append(" ZEIYAN belum memeriksa reputasi URL atau perilaku runtime dan tidak menyarankan instalasi berdasarkan skor ini.")
                     }
                 )
             } else {
