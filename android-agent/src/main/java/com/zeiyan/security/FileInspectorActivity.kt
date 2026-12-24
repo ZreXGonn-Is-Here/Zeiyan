@@ -19,6 +19,7 @@ import android.widget.ScrollView
 import android.widget.TextView
 import java.io.File
 import java.security.MessageDigest
+import java.util.zip.ZipFile
 
 /** User-initiated local file hashing and static APK metadata inspection. */
 class FileInspectorActivity : Activity() {
@@ -191,6 +192,7 @@ class FileInspectorActivity : Activity() {
             }.distinct()
         }.getOrDefault(emptyList())
 
+        val triage = inspectDexIndicators(apk)
         val notes = mutableListOf<String>()
         if (debuggable) notes += "Build APK mengaktifkan debuggable; lazim pada build pengembangan."
         if (dangerous.isNotEmpty()) notes += "APK meminta ${dangerous.size} izin kategori dangerous. Periksa kesesuaiannya dengan fungsi aplikasi."
@@ -210,9 +212,76 @@ class FileInspectorActivity : Activity() {
             append(if (certs.isEmpty()) "Tidak tersedia" else certs.joinToString("\n"))
             append("\n\nIZIN YANG DIMINTA\n")
             append(if (requested.isEmpty()) "Tidak ada metadata izin." else requested.joinToString("\n"))
+            append("\n\nANTI-EVASION & BEHAVIOR TRIAGE\n")
+            append(triage)
             append("\n\nCATATAN ANALISIS\n")
             append(notes.joinToString("\n• ", prefix = "• "))
-            append("\n\nBatasan: pemeriksaan ini membaca metadata APK, bukan membongkar seluruh perilaku kode. Komponen exported tidak otomatis rentan; konteks dan validasi akses tetap diperlukan. APK tidak dipasang atau dijalankan.")
+            append("\n\nBatasan: pemeriksaan ini membaca metadata dan string DEX terbatas, bukan menjalankan APK atau membuktikan perilaku runtime. String dapat tidak terpakai, diobfuscate, atau dimiliki aplikasi sah. Temuan perlu korelasi dan verifikasi; APK tidak dipasang atau dijalankan.")
+        }
+    }
+
+    /** Bounded static DEX-string triage; APK code is never loaded or executed. */
+    private fun inspectDexIndicators(apk: File): String {
+        val groups = linkedMapOf(
+            "Anti-analysis / environment checks" to listOf("isdebuggerconnected", "tracerpid", "ro.kernel.qemu", "generic_x86", "test-keys", "frida", "xposed", "substrate"),
+            "Dynamic code loading" to listOf("dalvik.system.dexclassloader", "dalvik.system.inmemorydexclassloader", "pathclassloader", "dexfile.load", "loadclass"),
+            "Sensitive control surfaces" to listOf("bind_accessibility_service", "accessibilityservice", "deviceadminreceiver", "system_alert_window", "request_install_packages"),
+            "Boot / background activation" to listOf("boot_completed", "quickboot_poweron", "foreground_service"),
+            "Redirection / remote content handling" to listOf("intent.action_view", "intent.parseuri", "webview.loadurl", "startactivity", "httpurlconnection", "okhttp")
+        )
+        val found = linkedMapOf<String, List<String>>()
+        val urls = linkedSetOf<String>()
+        var scannedEntries = 0
+        var scannedBytes = 0L
+        val maxEntries = 300
+        val maxEntryBytes = 8L * 1024L * 1024L
+        val maxTotalBytes = 24L * 1024L * 1024L
+        val urlPattern = Regex("""https?://[A-Za-z0-9._~:/?#\\[\\]@!    private fun queryName(uri: Uri): String? {'()*+,;=%-]{1,180}""", RegexOption.IGNORE_CASE)
+
+        runCatching {
+            ZipFile(apk).use { zip ->
+                val entries = zip.entries()
+                while (entries.hasMoreElements() && scannedEntries < maxEntries && scannedBytes < maxTotalBytes) {
+                    val entry = entries.nextElement()
+                    if (entry.isDirectory || !entry.name.matches(Regex("""classes(\\d+)?\\.dex"""))) continue
+                    if (entry.size > maxEntryBytes || entry.size < 0) continue
+                    scannedEntries++
+                    val remaining = (maxTotalBytes - scannedBytes).coerceAtMost(maxEntryBytes).toInt()
+                    val bytes = zip.getInputStream(entry).use { input ->
+                        val out = java.io.ByteArrayOutputStream()
+                        val buffer = ByteArray(8192)
+                        var countTotal = 0
+                        while (countTotal < remaining) {
+                            val count = input.read(buffer, 0, minOf(buffer.size, remaining - countTotal))
+                            if (count < 0) break
+                            out.write(buffer, 0, count)
+                            countTotal += count
+                        }
+                        out.toByteArray()
+                    }
+                    scannedBytes += bytes.size
+                    val dexText = bytes.toString(Charsets.ISO_8859_1).lowercase()
+                    for ((group, indicators) in groups) {
+                        val matches = indicators.filter { dexText.contains(it) }
+                        if (matches.isNotEmpty()) found[group] = (found[group].orEmpty() + matches).distinct()
+                    }
+                    urlPattern.findAll(bytes.toString(Charsets.ISO_8859_1)).take(12).forEach { urls += it.value.take(180) }
+                }
+            }
+        }.onFailure {
+            return "DEX tidak dapat diperiksa secara terbatas: ${it.message ?: "arsip tidak terbaca"}."
+        }
+
+        return buildString {
+            append("DEX dipindai: $scannedEntries file; data dibaca: $scannedBytes byte. Batas: 300 entry / 24 MiB.\\n")
+            if (found.isEmpty()) append("Tidak ditemukan string indikator dari daftar triage ini. Ini bukan bukti tidak ada teknik penghindaran.")
+            else for ((group, matches) in found) append("• $group: ${matches.joinToString(", ")}\\n")
+            if (urls.isNotEmpty()) {
+                append("URL literal yang ditemukan (maks. 12):\\n")
+                append(urls.joinToString("\\n"))
+                append("\\nCatatan: URL dapat berupa endpoint sah, dokumentasi, atau string tidak aktif; perlu pemeriksaan reputasi dan konteks.")
+            }
+            append("\\nInterpretasi: indikator hanya petunjuk statis. Aplikasi sah juga dapat memakai pemuatan dinamis, WebView, Accessibility, atau pemeriksaan lingkungan.")
         }
     }
 
