@@ -11,7 +11,7 @@ class ZeiyanCompanion {
         if (q.contains("rekomendasi") || q.contains("tindak lanjut") || q.contains("rencana server") || q.contains("analisis server")) {
             return analystPlanSummary?.takeIf { it.isNotBlank() }?.let {
                 "Rencana tindak lanjut dari server: " + it +
-                    "\\n\\nRencana ini disusun dari ringkasan laporan yang disetujui untuk dikirim. Tindakan tambahan tetap memerlukan pilihan dan persetujuan pengguna."
+                    "\n\nRencana ini disusun dari ringkasan laporan yang disetujui untuk dikirim. Tindakan tambahan tetap memerlukan pilihan dan persetujuan pengguna."
             } ?: if (report == null) {
                 "Belum ada hasil pemindaian lokal yang bisa dijadikan dasar rencana. Jalankan pemeriksaan terlebih dahulu."
             } else {
@@ -38,12 +38,12 @@ class ZeiyanCompanion {
             if (selected.isEmpty()) {
                 return "Tidak ada temuan yang cocok dengan pertanyaan itu pada laporan terakhir. Itu tidak berarti seluruh perangkat bebas risiko; cakupan pemeriksaan tetap terbatas."
             }
-            return selected.take(4).joinToString("\\n\\n") { finding ->
+            return selected.take(4).joinToString("\n\n") { finding ->
                 "[" + finding.severity.label + "] " + finding.title +
-                    "\\nBukti: " + finding.evidence +
-                    "\\nPenjelasan: " + finding.explanation +
-                    "\\nLangkah aman: " + finding.recommendation
-            } + "\\n\\nTingkat temuan adalah prioritas peninjauan, bukan bukti bahwa perangkat terinfeksi."
+                    "\nBukti: " + finding.evidence +
+                    "\nPenjelasan: " + finding.explanation +
+                    "\nLangkah aman: " + finding.recommendation
+            } + "\n\nTingkat temuan adalah prioritas peninjauan, bukan bukti bahwa perangkat terinfeksi."
         }
 
         if (q.contains("aplikasi") || q.contains("app") || q.contains("inventaris")) {
