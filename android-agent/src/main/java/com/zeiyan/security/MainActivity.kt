@@ -754,7 +754,7 @@ class MainActivity : Activity() {
             val question = input.text?.toString()?.trim().orEmpty()
             if (question.isNotEmpty()) {
                 chatLines += ChatLine(true, question)
-                chatLines += ChatLine(false, companion.reply(question, report, analystPlanSummary))
+                chatLines += ChatLine(false, companion.reply(question, report, analystPlanSummary, apkReviewContext))
                 input.setText("")
                 refreshAssistantMessages()
             }
