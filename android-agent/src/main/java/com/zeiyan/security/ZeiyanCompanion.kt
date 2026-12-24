@@ -1,10 +1,56 @@
 package com.zeiyan.security
 
 class ZeiyanCompanion {
-    fun reply(question: String, report: ScanReport?): String {
+    fun reply(question: String, report: ScanReport?, analystPlanSummary: String? = null): String {
         val q = question.trim().lowercase()
         if (q.isEmpty()) {
             return "Tulis pertanyaan tentang keamanan perangkat atau hasil pemeriksaan."
+        }
+
+
+        if (q.contains("rekomendasi") || q.contains("tindak lanjut") || q.contains("rencana server") || q.contains("analisis server")) {
+            return analystPlanSummary?.takeIf { it.isNotBlank() }?.let {
+                "Rencana tindak lanjut dari server: " + it +
+                    "\\n\\nRencana ini disusun dari ringkasan laporan yang disetujui untuk dikirim. Tindakan tambahan tetap memerlukan pilihan dan persetujuan pengguna."
+            } ?: if (report == null) {
+                "Belum ada hasil pemindaian lokal yang bisa dijadikan dasar rencana. Jalankan pemeriksaan terlebih dahulu."
+            } else {
+                "Belum ada rencana server pada sesi ini. Hasil lokal tersedia, tetapi laporan belum berhasil dianalisis server atau belum dikirim dengan persetujuan."
+            }
+        }
+
+        if (q.contains("temuan") || q.contains("high") || q.contains("medium") || q.contains("detail") || q.contains("bukti")) {
+            if (report == null) {
+                return "Belum ada hasil pemeriksaan. Jalankan pemeriksaan lokal dahulu agar aku bisa merujuk temuan yang benar-benar tercatat."
+            }
+            val matching = report.findings.filter { finding ->
+                val terms = listOf(finding.title, finding.category, finding.id, finding.evidence, finding.explanation)
+                terms.any { term -> q.split(Regex("\\\\s+")).filter { it.length >= 4 }.any { term.contains(it, true) } }
+            }
+            val selected = when {
+                matching.isNotEmpty() -> matching
+                q.contains("high") -> report.findings.filter { it.severity == FindingSeverity.HIGH }
+                q.contains("medium") -> report.findings.filter { it.severity == FindingSeverity.MEDIUM }
+                else -> report.findings.filter {
+                    it.severity == FindingSeverity.HIGH || it.severity == FindingSeverity.MEDIUM
+                }
+            }
+            if (selected.isEmpty()) {
+                return "Tidak ada temuan yang cocok dengan pertanyaan itu pada laporan terakhir. Itu tidak berarti seluruh perangkat bebas risiko; cakupan pemeriksaan tetap terbatas."
+            }
+            return selected.take(4).joinToString("\\n\\n") { finding ->
+                "[" + finding.severity.label + "] " + finding.title +
+                    "\\nBukti: " + finding.evidence +
+                    "\\nPenjelasan: " + finding.explanation +
+                    "\\nLangkah aman: " + finding.recommendation
+            } + "\\n\\nTingkat temuan adalah prioritas peninjauan, bukan bukti bahwa perangkat terinfeksi."
+        }
+
+        if (q.contains("aplikasi") || q.contains("app") || q.contains("inventaris")) {
+            val data = report ?: return "Belum ada inventaris dari pemeriksaan. Jalankan pemindaian lokal terlebih dahulu."
+            return "Inventaris lokal mencatat " + data.appInventory.size +
+                " paket yang dapat dibaca, dengan " + data.appsWithGrantedSensitivePermissions +
+                " aplikasi memiliki izin sensitif aktif. Nama paket dan detail inventaris diproses di perangkat; laporan postur server tidak mengirim daftar nama paket. Izin sensitif sendiri bukan bukti malware."
         }
 
         if (q.contains("patch") || q.contains("pembaruan") || q.contains("security update")) {
