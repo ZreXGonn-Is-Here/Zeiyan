@@ -250,12 +250,11 @@ object SecurityScanner {
             val packageInfo = loadPackageInfoWithPermissions(packageManager, packageName)
                 ?: return@mapNotNull null
             val requested = packageInfo.requestedPermissions.orEmpty()
-            val flags = packageInfo.requestedPermissionsFlags.orEmpty()
-            val granted = requested.indices.filter { index ->
-                index < flags.size &&
-                    requested[index] in sensitivePermissions &&
-                    (flags[index] and PackageInfo.REQUESTED_PERMISSION_GRANTED) != 0
-            }.map { requested[it] }.distinct()
+            val granted = requested.filter { permission ->
+                permission in sensitivePermissions &&
+                    packageManager.checkPermission(permission, packageName) ==
+                    PackageManager.PERMISSION_GRANTED
+            }.distinct()
             val systemApp = (application.flags and ApplicationInfo.FLAG_SYSTEM) != 0 ||
                 (application.flags and ApplicationInfo.FLAG_UPDATED_SYSTEM_APP) != 0
             val installer = runCatching {
