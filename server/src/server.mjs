@@ -7,7 +7,7 @@ import { normalizeReportPayload } from "./validation.mjs";
 import { analyzeNormalizedScan } from "./analyzer.mjs";
 import { buildAnalystPlan } from "./analyst.mjs";
 import { normalizeChatRequest } from "./chat-validation.mjs";
-import { generateAiChatReply, isAiProviderConfigured } from "./ai-chat.mjs";
+import { generateAiChatReply, getAiProviderStatus, isAiProviderConfigured } from "./ai-chat.mjs";
 import { analyzeSourceCodeRequest } from "./code-analyzer.mjs";
 
 const app = express();
@@ -93,8 +93,8 @@ app.get("/health", (_req, res) => {
     reportIngestion: true,
     deterministicAnalysis: true,
     sourceCodeAnalysis: true,
-    aiEnabled: isAiProviderConfigured(),
-    aiProvider: isAiProviderConfigured() ? "openai" : null,
+    aiEnabled: getAiProviderStatus().enabled,
+    aiProvider: getAiProviderStatus().provider,
     fileUploadEnabled: false
   });
 });
@@ -346,7 +346,7 @@ app.post("/v1/chat", requireDevice, chatLimiter, async (req, res) => {
     const result = await generateAiChatReply(request);
     return res.status(200).json({
       reply: result.reply,
-      provider: "openai",
+      provider: result.provider,
       model: result.model,
       stored: false,
       notice: "Chat is not stored by the ZEIYAN server. Provider-side data handling follows the provider account settings."
