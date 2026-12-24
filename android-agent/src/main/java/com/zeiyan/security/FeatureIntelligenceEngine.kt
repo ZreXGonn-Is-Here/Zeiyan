@@ -108,7 +108,7 @@ object FeatureIntelligenceEngine {
             name = "Analisis laporan melalui server",
             availability = FeatureAvailability.CONDITIONAL,
             location = "Kartu ANALISIS SERVER ZEIYAN di bagian laporan",
-            entryPoint = "Persetujuan laporan dan tombol kirim pada kartu analisis server",
+            entryPoint = "KIRIM RINGKASAN KE SERVER (setelah persetujuan)",
             steps = listOf("Jalankan pemeriksaan lokal.", "Pastikan perangkat sudah terdaftar ke server.", "Baca ringkasan data yang akan dikirim.", "Berikan persetujuan pada kartu laporan, lalu tekan tombol kirim yang tersedia."),
             prerequisites = "Memerlukan laporan lokal, sesi server aktif, koneksi jaringan, dan persetujuan khusus untuk laporan tersebut.",
             boundaries = "Mengirim ringkasan postur dan temuan yang diizinkan, bukan seluruh data perangkat. Kegagalan jaringan berarti analisis server belum selesai.",
