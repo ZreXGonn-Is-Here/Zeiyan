@@ -41,6 +41,8 @@ jobs:
           node --check src/validation.mjs
           node --check src/analyzer.mjs
           node --check src/analyst.mjs
+          node --check src/chat-validation.mjs
+          node --check src/ai-chat.mjs
           node --check src/code-analyzer.mjs
           node --check src/admin.mjs
 
