@@ -38,6 +38,9 @@ class MainActivity : Activity() {
     private var adaptiveScanPlan: AdaptiveScanPlan? = null
     private var apkReviewContext: ApkReviewContext? = null
     private var assistantOpen = false
+    private var assistantCloudConsent = false
+    private var assistantSending = false
+    private var assistantStatusText = "MODE LOKAL • AI ONLINE BELUM DIPERIKSA"
     private var assistantMessagesContainer: LinearLayout? = null
     private var assistantChatScroll: ScrollView? = null
 
@@ -271,7 +274,7 @@ class MainActivity : Activity() {
 
         val assistantPanel = createAssistantPanel()
         val panelWidth = minOf(dp(360), resources.displayMetrics.widthPixels - dp(32))
-        val panelParams = FrameLayout.LayoutParams(panelWidth, dp(430), Gravity.END or Gravity.BOTTOM).apply {
+        val panelParams = FrameLayout.LayoutParams(panelWidth, dp(500), Gravity.END or Gravity.BOTTOM).apply {
             rightMargin = dp(16)
             bottomMargin = dp(88)
         }
@@ -663,7 +666,8 @@ class MainActivity : Activity() {
         }
         heading.addView(label("ZEIYAN ASSISTANT", 14f, accent, true))
         heading.addView(space(3))
-        heading.addView(label("MODE LOKAL • AI ONLINE BELUM AKTIF", 9f, mutedText, true))
+        val statusLabel = label(assistantStatusText, 9f, mutedText, true)
+        heading.addView(statusLabel)
         header.addView(
             heading,
             LinearLayout.LayoutParams(0, ViewGroup.LayoutParams.WRAP_CONTENT, 1f)
@@ -685,12 +689,47 @@ class MainActivity : Activity() {
         panel.addView(space(7))
         panel.addView(
             label(
-                "Jawaban memakai hasil pemindaian yang tersedia di perangkat. Belum ada model AI generatif yang terhubung.",
-                11f,
+                "Tanpa persetujuan online, chat tetap lokal. Saat dicentang, pertanyaan dan ringkasan keamanan dikirim ke server serta penyedia AI. APK/file mentah, source code, daftar paket, hash, dan token tidak dikirim. Endpoint ZEIYAN tidak menyimpan riwayat chat; kebijakan penyedia tetap berlaku. Jangan kirim sandi, OTP, atau data pribadi.",
+                10f,
                 mutedText
             ),
             matchWrap()
         )
+
+        val cloudConsentBox = CheckBox(this).apply {
+            text = "IZINKAN CHAT AI ONLINE UNTUK SESI INI"
+            textSize = 10f
+            setTextColor(primaryText)
+            buttonTintList = ColorStateList.valueOf(accent)
+            isChecked = assistantCloudConsent
+            setOnCheckedChangeListener { _, checked ->
+                assistantCloudConsent = checked
+                if (!checked) {
+                    assistantStatusText = "MODE LOKAL • CHAT TIDAK DIKIRIM"
+                    statusLabel.text = assistantStatusText
+                } else if (!BackendSession.hasSession(this@MainActivity)) {
+                    assistantStatusText = "SERVER BELUM TERDAFTAR"
+                    statusLabel.text = assistantStatusText
+                } else {
+                    assistantStatusText = "MEMERIKSA KONFIGURASI SERVER..."
+                    statusLabel.text = assistantStatusText
+                    executor.execute {
+                        val result = runCatching { ZeiyanBackendApi.health(this@MainActivity) }
+                        runOnUiThread {
+                            val health = result.getOrNull()
+                            assistantStatusText = when {
+                                result.isFailure -> "SERVER TIDAK TERJANGKAU"
+                                health?.optBoolean("aiEnabled", false) == true ->
+                                    "PROVIDER AI TERKONFIGURASI • SIAP DITES"
+                                else -> "PROVIDER AI BELUM DIKONFIGURASI"
+                            }
+                            statusLabel.text = assistantStatusText
+                        }
+                    }
+                }
+            }
+        }
+        panel.addView(cloudConsentBox, matchWrapWithTop(4))
 
         val transcriptScroll = ScrollView(this).apply {
             isFillViewport = true
@@ -750,13 +789,72 @@ class MainActivity : Activity() {
             minHeight = dp(48)
             textSize = 11f
         }
-        val sendQuestion = {
+        val sendQuestion: () -> Unit = sendQuestion@{
             val question = input.text?.toString()?.trim().orEmpty()
-            if (question.isNotEmpty()) {
-                chatLines += ChatLine(true, question)
+            if (question.isEmpty() || assistantSending) return@sendQuestion
+
+            input.setText("")
+            chatLines += ChatLine(true, question)
+            while (chatLines.size > 40) chatLines.removeAt(0)
+
+            if (!assistantCloudConsent) {
+                assistantStatusText = "MODE LOKAL • CHAT TIDAK DIKIRIM"
+                statusLabel.text = assistantStatusText
                 chatLines += ChatLine(false, companion.reply(question, report, analystPlanSummary, apkReviewContext))
-                input.setText("")
                 refreshAssistantMessages()
+                return@sendQuestion
+            }
+
+            if (!BackendSession.hasSession(this)) {
+                assistantStatusText = "SERVER BELUM TERDAFTAR • MODE LOKAL"
+                statusLabel.text = assistantStatusText
+                chatLines += ChatLine(
+                    false,
+                    "AI online belum dapat digunakan karena perangkat belum terdaftar ke server. Tidak ada pesan yang dikirim.\n\nJawaban lokal:\n" +
+                        companion.reply(question, report, analystPlanSummary, apkReviewContext)
+                )
+                refreshAssistantMessages()
+                return@sendQuestion
+            }
+
+            val requestHistory = chatLines.takeLast(12).map { line ->
+                ZeiyanChatTurn(if (line.fromUser) "user" else "assistant", line.message)
+            }
+            val securityContext = buildAssistantSecurityContext()
+            val pendingLine = ChatLine(false, "Menghubungi AI online...")
+            chatLines += pendingLine
+            assistantSending = true
+            assistantStatusText = "AI ONLINE • SEDANG MEMPROSES"
+            statusLabel.text = assistantStatusText
+            sendButton.isEnabled = false
+            refreshAssistantMessages()
+
+            executor.execute {
+                val result = runCatching {
+                    ZeiyanBackendApi.chat(this@MainActivity, requestHistory, securityContext)
+                }
+                runOnUiThread {
+                    if (chatLines.lastOrNull() == pendingLine) chatLines.removeAt(chatLines.lastIndex)
+                    val onlineReply = result.getOrNull()?.optString("reply")?.trim().orEmpty()
+                    if (result.isSuccess && onlineReply.isNotEmpty()) {
+                        assistantStatusText = "AI ONLINE • RESPONS DITERIMA"
+                        statusLabel.text = assistantStatusText
+                        chatLines += ChatLine(false, onlineReply)
+                    } else {
+                        assistantStatusText = "AI ONLINE TIDAK TERSEDIA • MODE LOKAL"
+                        statusLabel.text = assistantStatusText
+                        val reason = result.exceptionOrNull()?.message ?: "Respons AI kosong atau tidak valid."
+                        chatLines += ChatLine(
+                            false,
+                            "AI online tidak tersedia: $reason.\nTidak ada hasil AI yang diterima.\n\nJawaban lokal:\n" +
+                                companion.reply(question, report, analystPlanSummary, apkReviewContext)
+                        )
+                    }
+                    assistantSending = false
+                    sendButton.isEnabled = true
+                    while (chatLines.size > 40) chatLines.removeAt(0)
+                    refreshAssistantMessages()
+                }
             }
         }
         sendButton.setOnClickListener { sendQuestion() }
@@ -775,6 +873,28 @@ class MainActivity : Activity() {
         panel.addView(composer, matchWrap())
         refreshAssistantMessages()
         return panel
+    }
+
+    private fun buildAssistantSecurityContext(): String {
+        val sections = mutableListOf<String>()
+        report?.let { data ->
+            sections += "LAPORAN PEMERIKSAAN LOKAL"
+            sections += "Waktu: ${data.scannedAtIso}; Android: ${data.androidVersion}; API: ${data.apiLevel}; patch: ${data.securityPatch}; ADB: ${data.adbEnabled}; developer options: ${data.developerOptionsEnabled}; secure lock: ${data.secureLockEnabled}."
+            data.findings.take(12).forEach { finding ->
+                sections += "[${finding.severity.label}] ${finding.title}. Bukti: ${finding.evidence}. Penjelasan: ${finding.explanation}. Rekomendasi: ${finding.recommendation}"
+            }
+        }
+        apkReviewContext?.let { apk ->
+            sections += "RINGKASAN TINJAUAN APK PILIHAN"
+            sections += "Skor prioritas: ${apk.score}/100; tingkat: ${apk.riskBand}; kekuatan bukti: ${apk.evidenceStrength}."
+            sections += "Pola: ${apk.correlatedPatterns.take(5).joinToString("; ")}."
+            sections += "Indikator: ${apk.matchedSignals.take(8).joinToString("; ")}."
+            sections += "Cakupan: ${apk.coverageNote}"
+        }
+        analystPlanSummary?.takeIf { it.isNotBlank() }?.let {
+            sections += "RINGKASAN RENCANA SERVER: " + it.take(1200)
+        }
+        return sections.joinToString("\n").take(8000)
     }
 
     private fun refreshAssistantMessages() {
