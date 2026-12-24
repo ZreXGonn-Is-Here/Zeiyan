@@ -6,6 +6,8 @@ import { readStore, updateStore } from "./store.mjs";
 import { normalizeReportPayload } from "./validation.mjs";
 import { analyzeNormalizedScan } from "./analyzer.mjs";
 import { buildAnalystPlan } from "./analyst.mjs";
+import { normalizeChatRequest } from "./chat-validation.mjs";
+import { generateAiChatReply, isAiProviderConfigured } from "./ai-chat.mjs";
 import { analyzeSourceCodeRequest } from "./code-analyzer.mjs";
 
 const app = express();
@@ -39,6 +41,15 @@ const codeAnalysisLimiter = rateLimit({
   standardHeaders: "draft-8",
   legacyHeaders: false,
   message: { error: "code_analysis_rate_limited" }
+});
+
+const chatLimiter = rateLimit({
+  windowMs: 15 * 60_000,
+  limit: 20,
+  standardHeaders: "draft-8",
+  legacyHeaders: false,
+  keyGenerator: (req) => req.device.id,
+  message: { error: "chat_rate_limited" }
 });
 
 function digest(value) {
@@ -82,7 +93,8 @@ app.get("/health", (_req, res) => {
     reportIngestion: true,
     deterministicAnalysis: true,
     sourceCodeAnalysis: true,
-    aiEnabled: false,
+    aiEnabled: isAiProviderConfigured(),
+    aiProvider: isAiProviderConfigured() ? "openai" : null,
     fileUploadEnabled: false
   });
 });
@@ -301,6 +313,56 @@ app.post("/v1/analyst/plan", requireDevice, (req, res) => {
       return res.status(400).json({ error: error.message });
     }
     return res.status(500).json({ error: "analyst_plan_failed" });
+  }
+});
+
+app.post("/v1/chat", requireDevice, chatLimiter, async (req, res) => {
+  let request;
+  try {
+    request = normalizeChatRequest(req.body);
+  } catch (error) {
+    const clientErrors = new Set([
+      "invalid_chat_request",
+      "explicit_chat_consent_required",
+      "invalid_chat_messages",
+      "invalid_chat_message",
+      "invalid_chat_role",
+      "invalid_chat_message",
+      "invalid_chat_context",
+      "last_chat_message_must_be_user"
+    ]);
+    if (clientErrors.has(error.message)) return res.status(400).json({ error: error.message });
+    return res.status(400).json({ error: "invalid_chat_request" });
+  }
+
+  if (!isAiProviderConfigured()) {
+    return res.status(503).json({
+      error: "ai_provider_not_configured",
+      notice: "Online AI is disabled until the server operator configures a provider."
+    });
+  }
+
+  try {
+    const result = await generateAiChatReply(request);
+    return res.status(200).json({
+      reply: result.reply,
+      provider: "openai",
+      model: result.model,
+      stored: false,
+      notice: "Chat is not stored by the ZEIYAN server. Provider-side data handling follows the provider account settings."
+    });
+  } catch (error) {
+    const code = error?.code || "ai_provider_request_failed";
+    if (code === "ai_provider_not_configured") {
+      return res.status(503).json({ error: code });
+    }
+    if (code === "ai_provider_timeout") {
+      return res.status(504).json({ error: code });
+    }
+    if (code === "ai_provider_rate_limited") {
+      return res.status(503).json({ error: code });
+    }
+    return res.status(502).json({ error: "ai_provider_unavailable" });
   }
 });
 
