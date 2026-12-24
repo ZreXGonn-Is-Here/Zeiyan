@@ -150,18 +150,13 @@ object FeatureIntelligenceEngine {
     )
 
     fun buildContext(): String = buildString {
-        appendLine("ZEIYAN FEATURE REGISTRY • SUMBER FITUR AKTUAL APLIKASI")
-        appendLine("Gunakan registry ini untuk mengarahkan pengguna. Nama entry point dan urutan langkah harus diikuti persis; jangan menciptakan menu, tombol, izin, atau kemampuan lain.")
-        features.forEach { feature ->
-            appendLine()
-            appendLine("FITUR ${feature.id}: ${feature.name} • ${feature.availability.label}")
-            appendLine("Lokasi: ${feature.location}. Entry point: ${feature.entryPoint}.")
-            appendLine("Langkah: ${feature.steps.joinToString(" ")}")
-            appendLine("Prasyarat: ${feature.prerequisites}")
-            appendLine("Batasan: ${feature.boundaries}")
-            appendLine("Panduan AI: ${feature.assistantGuidance}")
+        appendLine("ZEIYAN FEATURE REGISTRY • FITUR DAN NAVIGASI AKTUAL")
+        appendLine("Jangan membuat tombol/menu/izin. Sebutkan entry point persis. Pengguna sendiri melakukan semua tindakan.")
+        features.forEach { f ->
+            appendLine("${f.id} [${f.availability.label}]: ${f.name}. Lokasi/entry: ${f.location} > ${f.entryPoint}.")
+            appendLine("Cara: ${f.steps.joinToString(" ")} Prasyarat: ${f.prerequisites} Batas: ${f.boundaries}")
+            appendLine("Panduan: ${f.assistantGuidance}")
         }
-        appendLine()
-        append("ATURAN NAVIGASI: Jika fitur memerlukan pilihan pengguna, jelaskan langkahnya dan biarkan pengguna menekan kontrol sendiri. Jangan mengklaim sudah membuka layar, mengubah pengaturan, memberikan izin, memindai, mengirim data, atau mencabut akses.")
-    }.take(6500)
+        append("JANGAN mengklaim layar dibuka, izin diaktifkan, pengaturan diubah, scan dijalankan, data dikirim, atau akses dicabut oleh AI.")
+    }.take(3600)
 }
