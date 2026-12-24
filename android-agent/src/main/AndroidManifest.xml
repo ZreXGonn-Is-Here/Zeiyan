@@ -2,6 +2,8 @@
 <manifest xmlns:android="http://schemas.android.com/apk/res/android">
 
     <uses-permission android:name="android.permission.INTERNET" />
+    <!-- Core security inventory feature; app list stays local. -->
+    <uses-permission android:name="android.permission.QUERY_ALL_PACKAGES" />
 
     <!-- Package visibility is intentionally limited to apps with launcher icons.
          ZEIYAN does not request QUERY_ALL_PACKAGES. -->
