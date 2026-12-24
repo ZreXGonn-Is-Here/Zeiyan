@@ -886,27 +886,15 @@ class MainActivity : Activity() {
         return panel
     }
 
-    private fun buildAssistantSecurityContext(): String {
-        val sections = mutableListOf<String>()
-        report?.let { data ->
-            sections += "LAPORAN PEMERIKSAAN LOKAL"
-            sections += "Waktu: ${data.scannedAtIso}; Android: ${data.androidVersion}; API: ${data.apiLevel}; patch: ${data.securityPatch}; ADB: ${data.adbEnabled}; developer options: ${data.developerOptionsEnabled}; secure lock: ${data.secureLockEnabled}."
-            data.findings.take(12).forEach { finding ->
-                sections += "[${finding.severity.label}] ${finding.title}. Bukti: ${finding.evidence}. Penjelasan: ${finding.explanation}. Rekomendasi: ${finding.recommendation}"
-            }
-        }
-        apkReviewContext?.let { apk ->
-            sections += "RINGKASAN TINJAUAN APK PILIHAN"
-            sections += "Skor prioritas: ${apk.score}/100; tingkat: ${apk.riskBand}; kekuatan bukti: ${apk.evidenceStrength}."
-            sections += "Pola: ${apk.correlatedPatterns.take(5).joinToString("; ")}."
-            sections += "Indikator: ${apk.matchedSignals.take(8).joinToString("; ")}."
-            sections += "Cakupan: ${apk.coverageNote}"
-        }
-        analystPlanSummary?.takeIf { it.isNotBlank() }?.let {
-            sections += "RINGKASAN RENCANA SERVER: " + it.take(1200)
-        }
-        return sections.joinToString("\n").take(8000)
-    }
+    private fun buildAssistantSecurityContext(): String =
+        AssistantContextEngine.build(
+            report = report,
+            adaptivePlan = adaptiveScanPlan,
+            apkReview = apkReviewContext,
+            analystPlanSummary = analystPlanSummary,
+            scanning = scanning,
+            scanError = scanError
+        )
 
     private fun refreshAssistantMessages() {
         val container = assistantMessagesContainer ?: return
