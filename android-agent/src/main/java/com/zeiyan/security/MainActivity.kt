@@ -745,7 +745,6 @@ class MainActivity : Activity() {
                 )
                 bubble.addView(space(3))
                 bubble.addView(label(line.message, 12f, primaryText))
-                bubble.maxWidth = dp(300)
                 container.addView(
                     bubble,
                     matchWrapWithTop(6).apply { width = ViewGroup.LayoutParams.MATCH_PARENT }
