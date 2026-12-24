@@ -351,11 +351,14 @@ class MainActivity : Activity() {
             "Planner lokal memilih pemeriksaan yang relevan; rencana server menambahkan rekomendasi berbasis laporan yang disetujui pengguna.")
 
         val adviceState = when {
-            report == null -> "MENUNGGU BUKTI"
-            else -> "SARAN BERBASIS ATURAN LOKAL"
+            assistantSending -> "AI ONLINE SEDANG MEMPROSES"
+            assistantStatusText.contains("RESPONS DITERIMA") -> "RESPONS AI ONLINE TERAKHIR DITERIMA"
+            assistantCloudConsent -> assistantStatusText
+            report == null -> "MENUNGGU BUKTI • CHAT LOKAL SIAP"
+            else -> "SARAN BERBASIS ATURAN • CHAT AI ONLINE OPSIONAL"
         }
-        pipelineStage(pipeline, "4  SARAN ANALISIS", adviceState,
-            "Saran berasal dari temuan dan aturan lokal; AI online belum diaktifkan.")
+        pipelineStage(pipeline, "4  SARAN ANALISIS & CHAT AI", adviceState,
+            "Asisten lokal selalu tersedia. Chat online hanya aktif setelah persetujuan sesi, pendaftaran perangkat, dan konfigurasi provider di server.")
 
         page.addView(pipeline, matchWrapWithTop(12))
     }
@@ -689,7 +692,7 @@ class MainActivity : Activity() {
         panel.addView(space(7))
         panel.addView(
             label(
-                "Tanpa persetujuan online, chat tetap lokal. Saat dicentang, pertanyaan dan ringkasan keamanan dikirim ke server serta penyedia AI. APK/file mentah, source code, daftar paket, hash, dan token tidak dikirim. Endpoint ZEIYAN tidak menyimpan riwayat chat; kebijakan penyedia tetap berlaku. Jangan kirim sandi, OTP, atau data pribadi.",
+                "Tanpa persetujuan online, chat tetap lokal. Saat dicentang, pertanyaan dan ringkasan keamanan dikirim ke server serta penyedia AI. APK/file mentah, source code, daftar paket, dan hash tidak dimasukkan ke konteks. Token autentikasi hanya dikirim ke server melalui header dan tidak diteruskan ke provider AI. Endpoint ZEIYAN tidak menyimpan riwayat chat; kebijakan penyedia tetap berlaku. Jangan kirim sandi, OTP, atau data pribadi.",
                 10f,
                 mutedText
             ),
