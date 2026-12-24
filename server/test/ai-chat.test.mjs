@@ -59,6 +59,7 @@ test("calls Responses API without server-side conversation storage", async () =>
   assert.equal(captured.url, "https://api.openai.com/v1/responses");
   assert.equal(captured.options.headers.Authorization, "Bearer test-secret");
   assert.equal(captured.body.store, false);
+  assert.match(captured.body.instructions, /tidak mengakses perangkat secara langsung/);
   assert.equal(captured.body.model, "test-model");
   assert.equal(JSON.stringify(captured.body).includes("test-secret"), false);
   assert.match(captured.body.input[0].content, /KONTEKS KEAMANAN PERANGKAT/);
