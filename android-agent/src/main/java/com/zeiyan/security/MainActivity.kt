@@ -97,6 +97,7 @@ class MainActivity : Activity() {
             )
         )
         page.addView(intro, matchWrap())
+        addAnalysisPipeline(page)
 
         val scanButton = actionButton(
             if (scanning) "MEMERIKSA..." else "JALANKAN PEMERIKSAAN LOKAL",
@@ -249,6 +250,72 @@ class MainActivity : Activity() {
 
         scroll.addView(page)
         setContentView(scroll)
+    }
+
+
+    /**
+     * Shows only states backed by real app/server results. AI and extra scanning
+     * remain explicitly unavailable until their engines are implemented.
+     */
+    private fun addAnalysisPipeline(page: LinearLayout) {
+        val pipeline = card()
+        pipeline.addView(label("ALUR ANALISIS ZEIYAN", 12f, accent, true))
+        pipeline.addView(space(5))
+        pipeline.addView(label(
+            "Status proses diperbarui dari hasil nyata. Tahap yang belum tersedia tidak ditampilkan sebagai selesai.",
+            11f, mutedText
+        ))
+        pipeline.addView(space(10))
+
+        val serverState = when {
+            uploadingReport -> "SEDANG MENGIRIM LAPORAN"
+            reportUploadStatus?.startsWith("Terkirim.") == true -> "ANALISIS SERVER SELESAI"
+            reportUploadStatus?.startsWith("Pengiriman gagal:") == true -> "PENGIRIMAN GAGAL"
+            !BackendSession.hasSession(this) -> "BELUM TERDAFTAR"
+            report == null -> "SESI SIAP • MENUNGGU PERSETUJUAN"
+            else -> "SIAP • MENUNGGU PERSETUJUAN PENGIRIMAN"
+        }
+        pipelineStage(pipeline, "1  SERVER / SESI", serverState,
+            "Server hanya menerima laporan setelah pengguna memberi persetujuan.")
+
+        val localState = when {
+            scanning -> "PEMINDAIAN LOKAL BERJALAN"
+            report != null -> "PEMINDAIAN LOKAL SELESAI"
+            else -> "MENUNGGU PEMINDAIAN"
+        }
+        pipelineStage(pipeline, "2  PEMINDAIAN & KORELASI", localState,
+            "Aturan lokal dan Threat Correlation Engine memproses bukti yang tersedia.")
+
+        val additionalState = when {
+            report == null -> "MENUNGGU HASIL PEMINDAIAN"
+            report!!.findings.any { it.severity == FindingSeverity.HIGH || it.severity == FindingSeverity.MEDIUM } ->
+                "ADA TEMUAN UNTUK DITINJAU • MODUL TAMBAHAN BELUM AKTIF"
+            else -> "TIDAK DIPICU OLEH ATURAN SAAT INI"
+        }
+        pipelineStage(pipeline, "3  PEMINDAIAN TAMBAHAN", additionalState,
+            "Belum ada pemindai tambahan otomatis pada versi ini. ZEIYAN tidak akan mengaku menjalankan pemeriksaan yang belum tersedia.")
+
+        val adviceState = when {
+            report == null -> "MENUNGGU BUKTI"
+            else -> "SARAN BERBASIS ATURAN LOKAL"
+        }
+        pipelineStage(pipeline, "4  SARAN ANALISIS", adviceState,
+            "Saran berasal dari temuan dan aturan lokal; AI online belum diaktifkan.")
+
+        page.addView(pipeline, matchWrapWithTop(12))
+    }
+
+    private fun pipelineStage(
+        parent: LinearLayout,
+        heading: String,
+        state: String,
+        detail: String
+    ) {
+        parent.addView(label(heading, 11f, mutedText, true))
+        parent.addView(space(3))
+        parent.addView(label(state, 13f, primaryText, true))
+        parent.addView(label(detail, 11f, mutedText))
+        parent.addView(space(9))
     }
 
     private fun addReport(page: LinearLayout, data: ScanReport) {
