@@ -3,6 +3,7 @@ package com.zeiyan.security
 import android.app.KeyguardManager
 import android.content.Context
 import android.content.Intent
+import android.content.pm.ApplicationInfo
 import android.content.pm.PackageInfo
 import android.content.pm.PackageManager
 import android.os.Build
@@ -44,7 +45,19 @@ data class ScanReport(
     val patchAgeDays: Long?,
     val visibleLauncherApps: Int,
     val appsWithGrantedSensitivePermissions: Int,
+    val appInventory: List<AppInventoryEntry> = emptyList(),
     val findings: List<SecurityFinding>
+)
+
+data class AppInventoryEntry(
+    val label: String,
+    val packageName: String,
+    val versionName: String,
+    val installer: String,
+    val isSystemApp: Boolean,
+    val isDebuggable: Boolean,
+    val grantedSensitivePermissions: List<String>,
+    val signingCertificateSha256: String
 )
 
 object SecurityScanner {
@@ -174,28 +187,21 @@ object SecurityScanner {
         }
 
         val launcherPackages = getVisibleLauncherPackages(context.packageManager)
-        var appsWithSensitiveAccess = 0
-        for (packageName in launcherPackages) {
-            val packageInfo = loadPackageInfoWithPermissions(context.packageManager, packageName)
-            if (packageInfo != null && hasGrantedSensitivePermission(packageInfo)) {
-                appsWithSensitiveAccess += 1
-            }
-        }
+        val appInventory = getInstalledAppInventory(context.packageManager)
+        val appsWithSensitiveAccess = appInventory.count { it.grantedSensitivePermissions.isNotEmpty() }
+        val debuggableThirdParty = appInventory.count { it.isDebuggable && !it.isSystemApp }
 
         findings += SecurityFinding(
-            id = "apps.launcher_inventory",
+            id = "apps.package_inventory",
             category = "Apps",
             severity = FindingSeverity.INFO,
-            title = "Inventaris aplikasi yang terlihat",
-            explanation = if (launcherPackages.isEmpty()) {
-                "Tidak ada aplikasi peluncur yang dapat dihitung oleh filter pemeriksaan ini."
-            } else {
-                launcherPackages.size.toString() + " aplikasi dengan ikon peluncur terlihat. " +
-                    appsWithSensitiveAccess + " di antaranya memiliki setidaknya satu izin sensitif yang sedang diberikan. " +
-                    "Izin tersebut bisa diperlukan oleh fungsi aplikasi dan bukan bukti malware."
-            },
-            evidence = "PackageManager dengan filter MAIN dan LAUNCHER; pemeriksaan izin hanya membaca metadata izin yang diminta dan status grant.",
-            recommendation = "Tinjau izin aplikasi melalui Pengaturan > Aplikasi. Cabut izin yang tidak sesuai fungsi aplikasi."
+            title = "Inventaris paket aplikasi",
+            explanation = appInventory.size.toString() + " paket terlihat oleh PackageManager. " +
+                appsWithSensitiveAccess + " paket memiliki izin sensitif yang diberikan; " +
+                debuggableThirdParty + " aplikasi non-sistem ditandai debuggable. " +
+                "Angka ini adalah indikator untuk ditinjau, bukan bukti malware.",
+            evidence = "PackageManager.getInstalledApplications dengan visibilitas paket yang dideklarasikan; metadata izin, installer, flag aplikasi, dan sertifikat penandatangan dibaca lokal.",
+            recommendation = "Tinjau aplikasi yang tidak dikenal, izin yang tidak sesuai fungsi, serta aplikasi debug yang memang tidak kamu gunakan. Jangan menghapus aplikasi sistem hanya berdasarkan satu indikator."
         )
 
         findings += SecurityFinding(
@@ -227,8 +233,58 @@ object SecurityScanner {
             patchAgeDays = patchAge,
             visibleLauncherApps = launcherPackages.size,
             appsWithGrantedSensitivePermissions = appsWithSensitiveAccess,
+            appInventory = appInventory,
             findings = findings.sortedByDescending { it.severity.rank }
         )
+    }
+
+    @Suppress("DEPRECATION")
+    private fun getInstalledAppInventory(packageManager: PackageManager): List<AppInventoryEntry> {
+        val applications = if (Build.VERSION.SDK_INT >= 33) {
+            packageManager.getInstalledApplications(PackageManager.ApplicationInfoFlags.of(0L))
+        } else {
+            packageManager.getInstalledApplications(0)
+        }
+        return applications.mapNotNull { application ->
+            val packageName = application.packageName ?: return@mapNotNull null
+            val packageInfo = loadPackageInfoWithPermissions(packageManager, packageName)
+                ?: return@mapNotNull null
+            val requested = packageInfo.requestedPermissions.orEmpty()
+            val flags = packageInfo.requestedPermissionsFlags.orEmpty()
+            val granted = requested.indices.filter { index ->
+                index < flags.size &&
+                    requested[index] in sensitivePermissions &&
+                    (flags[index] and PackageInfo.REQUESTED_PERMISSION_GRANTED) != 0
+            }.map { requested[it] }.distinct()
+            val systemApp = (application.flags and ApplicationInfo.FLAG_SYSTEM) != 0 ||
+                (application.flags and ApplicationInfo.FLAG_UPDATED_SYSTEM_APP) != 0
+            val installer = runCatching {
+                if (Build.VERSION.SDK_INT >= 30) {
+                    packageManager.getInstallSourceInfo(packageName).installingPackageName
+                } else {
+                    packageManager.getInstallerPackageName(packageName)
+                }
+            }.getOrNull() ?: "Tidak diketahui"
+            val certHash = runCatching {
+                if (Build.VERSION.SDK_INT >= 28) {
+                    packageInfo.signingInfo?.apkContentsSigners?.firstOrNull()?.toByteArray()?.let { bytes ->
+                        java.security.MessageDigest.getInstance("SHA-256")
+                            .digest(bytes).joinToString("") { "%02x".format(it) }
+                    }
+                } else null
+            }.getOrNull() ?: "Tidak tersedia"
+            AppInventoryEntry(
+                label = runCatching { packageManager.getApplicationLabel(application).toString() }
+                    .getOrDefault(packageName),
+                packageName = packageName,
+                versionName = packageInfo.versionName ?: "Tidak tersedia",
+                installer = installer,
+                isSystemApp = systemApp,
+                isDebuggable = (application.flags and ApplicationInfo.FLAG_DEBUGGABLE) != 0,
+                grantedSensitivePermissions = granted,
+                signingCertificateSha256 = certHash
+            )
+        }.sortedBy { it.label.lowercase(Locale.ROOT) }
     }
 
     private fun readGlobalSetting(context: Context, key: String): Boolean? {
