@@ -30,6 +30,7 @@ class MainActivity : Activity() {
     private var reportUploadConsent = false
     private var uploadingReport = false
     private var reportUploadStatus: String? = null
+    private var analystPlanSummary: String? = null
 
     private val background = Color.rgb(10, 17, 26)
     private val surface = Color.rgb(18, 30, 42)
@@ -286,14 +287,14 @@ class MainActivity : Activity() {
         pipelineStage(pipeline, "2  PEMINDAIAN & KORELASI", localState,
             "Aturan lokal dan Threat Correlation Engine memproses bukti yang tersedia.")
 
-        val additionalState = when {
+        val additionalState = analystPlanSummary ?: when {
             report == null -> "MENUNGGU HASIL PEMINDAIAN"
             report!!.findings.any { it.severity == FindingSeverity.HIGH || it.severity == FindingSeverity.MEDIUM } ->
-                "ADA TEMUAN UNTUK DITINJAU • MODUL TAMBAHAN BELUM AKTIF"
-            else -> "TIDAK DIPICU OLEH ATURAN SAAT INI"
+                "ADA TEMUAN UNTUK DITINJAU • MENUNGGU ANALISIS SERVER"
+            else -> "MENUNGGU ANALISIS SERVER"
         }
-        pipelineStage(pipeline, "3  PEMINDAIAN TAMBAHAN", additionalState,
-            "Belum ada pemindai tambahan otomatis pada versi ini. ZEIYAN tidak akan mengaku menjalankan pemeriksaan yang belum tersedia.")
+        pipelineStage(pipeline, "3  RENCANA TINDAK LANJUT", additionalState,
+            "Server menyusun rekomendasi berdasarkan bukti. Tindakan yang memerlukan file atau akses tambahan tetap menunggu pilihan pengguna.")
 
         val adviceState = when {
             report == null -> "MENUNGGU BUKTI"
@@ -508,11 +509,16 @@ class MainActivity : Activity() {
                     reportUploadStatus = result.fold(
                         onSuccess = { response ->
                             val analysis = response.optJSONObject("analysis")
+                            val plan = response.optJSONObject("analystPlan")
+                            val actions = plan?.optJSONArray("actions")
+                            val actionCount = actions?.length() ?: 0
+                            analystPlanSummary = plan?.optString("summary")
+                                ?: "Rencana tindak lanjut belum tersedia."
                             val stored = response.optJSONObject("storedReport")
                             val reportId = stored?.optString("reportId").orEmpty()
                             val score = analysis?.optInt("riskScore", -1) ?: -1
                             val band = analysis?.optString("riskBand").orEmpty()
-                            "Terkirim. Analisis aturan server: skor $score/100 ($band). ID laporan: $reportId. Ini bukan verdict malware."
+                            "Terkirim. Skor aturan: $score/100 ($band). Rekomendasi lanjutan: $actionCount. ID laporan: $reportId. Bukan verdict malware."
                         },
                         onFailure = { error ->
                             "Pengiriman gagal: " + (error.message ?: "Kesalahan server.")
