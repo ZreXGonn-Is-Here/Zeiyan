@@ -209,8 +209,8 @@ object SecurityScanner {
             category = "Coverage",
             severity = FindingSeverity.INFO,
             title = "Cakupan pemindaian masih terbatas",
-            explanation = "ZEIYAN 0.1 memeriksa beberapa konfigurasi perangkat dan metadata aplikasi peluncur. Versi ini belum memeriksa isi semua APK, direktori privat aplikasi lain, proses aktif, atau lalu lintas jaringan.",
-            evidence = "Pemeriksaan berjalan lokal melalui API Android yang tersedia; tidak ada pemantauan tersembunyi atau pengiriman data.",
+            explanation = "ZEIYAN memeriksa konfigurasi perangkat dan metadata paket yang terlihat oleh PackageManager. APK yang dipilih pengguna dapat diperiksa secara statis untuk metadata manifest, izin, komponen, dan sertifikat. Versi ini belum menganalisis seluruh perilaku kode, direktori privat aplikasi lain, proses aktif, atau seluruh lalu lintas jaringan.",
+            evidence = "Pemeriksaan berjalan lokal melalui API Android dan file yang dipilih pengguna; tidak ada pemantauan tersembunyi atau pengiriman file.",
             recommendation = "Gunakan pemeriksaan keamanan bawaan perangkat dan pembaruan resmi. Jangan menganggap hasil ini sebagai jaminan bahwa tidak ada malware."
         )
 
