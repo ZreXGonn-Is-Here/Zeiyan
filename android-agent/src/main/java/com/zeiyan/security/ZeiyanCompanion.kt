@@ -1,7 +1,12 @@
 package com.zeiyan.security
 
 class ZeiyanCompanion {
-    fun reply(question: String, report: ScanReport?, analystPlanSummary: String? = null): String {
+    fun reply(
+        question: String,
+        report: ScanReport?,
+        analystPlanSummary: String? = null,
+        apkReview: ApkReviewContext? = null
+    ): String {
         val q = question.trim().lowercase()
         if (q.isEmpty()) {
             return "Tulis pertanyaan tentang keamanan perangkat atau hasil pemeriksaan."
@@ -44,6 +49,21 @@ class ZeiyanCompanion {
                     "\nPenjelasan: " + finding.explanation +
                     "\nLangkah aman: " + finding.recommendation
             } + "\n\nTingkat temuan adalah prioritas peninjauan, bukan bukti bahwa perangkat terinfeksi."
+        }
+
+        if (q.contains("apk") || q.contains("file pilihan") || q.contains("analisis file")) {
+            val apk = apkReview ?: return "Belum ada hasil analisis APK yang dikirim ke dashboard. Pilih APK melalui tombol pemeriksaan file; file akan dianalisis lokal dan tidak dipasang atau dijalankan."
+            val patterns = if (apk.correlatedPatterns.isEmpty()) {
+                "Belum ada pola gabungan yang cocok dengan aturan saat ini."
+            } else {
+                apk.correlatedPatterns.take(4).joinToString("\\n• ", prefix = "• ")
+            }
+            val signals = if (apk.matchedSignals.isEmpty()) {
+                "Tidak ada indikator dari daftar aturan yang cocok."
+            } else {
+                apk.matchedSignals.take(4).joinToString("\\n• ", prefix = "• ")
+            }
+            return "Hasil APK: ${apk.packageName}\\nSkor prioritas tinjauan: ${apk.score}/100 (${apk.riskBand})\\nKekuatan bukti: ${apk.evidenceStrength}\\n\\nPola berkorelasi:\\n$patterns\\n\\nIndikator pendukung:\\n$signals\\n\\nCakupan: ${apk.coverageNote}\\n\\nSkor ini bukan probabilitas malware atau vonis. String statis dapat tidak aktif atau digunakan aplikasi sah; pemeriksaan ini tidak membuktikan perilaku runtime."
         }
 
         if (q.contains("aplikasi") || q.contains("app") || q.contains("inventaris")) {
