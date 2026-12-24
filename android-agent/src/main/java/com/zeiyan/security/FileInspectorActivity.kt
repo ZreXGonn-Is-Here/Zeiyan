@@ -21,6 +21,14 @@ import java.io.File
 import java.security.MessageDigest
 import java.util.zip.ZipFile
 
+private data class DexTriageResult(
+    val groups: Map<String, List<String>>,
+    val urls: List<String>,
+    val scannedEntries: Int,
+    val scannedBytes: Long,
+    val error: String? = null
+)
+
 /** User-initiated local file hashing and static APK metadata inspection. */
 class FileInspectorActivity : Activity() {
     private val bg = Color.rgb(10, 17, 26)
@@ -193,6 +201,15 @@ class FileInspectorActivity : Activity() {
         }.getOrDefault(emptyList())
 
         val triage = inspectDexIndicators(apk)
+        val assessment = ThreatCorrelationEngine.assess(
+            requestedPermissions = requested,
+            debuggable = debuggable,
+            exportedWithoutPermission = exportedWithoutPermission,
+            dexGroups = triage.groups,
+            urlCount = triage.urls.size,
+            dexFilesScanned = triage.scannedEntries,
+            dexScanError = triage.error
+        )
         val notes = mutableListOf<String>()
         if (debuggable) notes += "Build APK mengaktifkan debuggable; lazim pada build pengembangan."
         if (dangerous.isNotEmpty()) notes += "APK meminta ${dangerous.size} izin kategori dangerous. Periksa kesesuaiannya dengan fungsi aplikasi."
@@ -213,15 +230,27 @@ class FileInspectorActivity : Activity() {
             append("\n\nIZIN YANG DIMINTA\n")
             append(if (requested.isEmpty()) "Tidak ada metadata izin." else requested.joinToString("\n"))
             append("\n\nANTI-EVASION & BEHAVIOR TRIAGE\n")
-            append(triage)
-            append("\n\nCATATAN ANALISIS\n")
+            append(formatDexTriage(triage))
+            append("\n\nTHREAT CORRELATION • ENGINE v1\n")
+            append("Skor prioritas: ${assessment.score}/100 • ${assessment.riskBand}\n")
+            append("Kekuatan bukti: ${assessment.evidenceStrength}\n")
+            append(assessment.coverageNote + "\n")
+            append(assessment.explanation + "\n")
+            append("Pola berkorelasi:\n")
+            if (assessment.correlatedPatterns.isEmpty()) append("• Belum ada pola gabungan yang cocok dengan aturan v1.\n")
+            else assessment.correlatedPatterns.forEach { append("• " + it + "\n") }
+            append("Indikator pendukung:\n")
+            if (assessment.matchedSignals.isEmpty()) append("• Tidak ada indikator yang cocok dengan aturan v1.\n")
+            else assessment.matchedSignals.forEach { append("• " + it + "\n") }
+            append("Catatan: skor adalah prioritas pemeriksaan, bukan probabilitas malware atau vonis. Verifikasi sumber APK dan kecocokan izin dengan fungsi aplikasi.\n")
+            append("\nCATATAN ANALISIS\n")
             append(notes.joinToString("\n• ", prefix = "• "))
             append("\n\nBatasan: pemeriksaan ini membaca metadata dan string DEX terbatas, bukan menjalankan APK atau membuktikan perilaku runtime. String dapat tidak terpakai, diobfuscate, atau dimiliki aplikasi sah. Temuan perlu korelasi dan verifikasi; APK tidak dipasang atau dijalankan.")
         }
     }
 
     /** Bounded static DEX-string triage; APK code is never loaded or executed. */
-    private fun inspectDexIndicators(apk: File): String {
+    private fun inspectDexIndicators(apk: File): DexTriageResult {
         val groups = linkedMapOf(
             "Anti-analysis / environment checks" to listOf("isdebuggerconnected", "tracerpid", "ro.kernel.qemu", "generic_x86", "test-keys", "frida", "xposed", "substrate"),
             "Dynamic code loading" to listOf("dalvik.system.dexclassloader", "dalvik.system.inmemorydexclassloader", "pathclassloader", "dexfile.load", "loadclass"),
@@ -269,20 +298,40 @@ class FileInspectorActivity : Activity() {
                 }
             }
         }.onFailure {
-            return "DEX tidak dapat diperiksa secara terbatas: " + (it.message ?: "arsip tidak terbaca") + "."
+            return DexTriageResult(
+                groups = found.toMap(),
+                urls = urls.toList(),
+                scannedEntries = scannedEntries,
+                scannedBytes = scannedBytes,
+                error = it.message ?: "arsip tidak terbaca"
+            )
         }
 
-        return buildString {
-            append("DEX dipindai: " + scannedEntries + " file; data dibaca: " + scannedBytes + " byte. Batas: 300 entry / 24 MiB.\n")
-            if (found.isEmpty()) append("Tidak ditemukan string indikator dari daftar triage ini. Ini bukan bukti tidak ada teknik penghindaran.")
-            else for ((group, matches) in found) append("• " + group + ": " + matches.joinToString(", ") + "\n")
-            if (urls.isNotEmpty()) {
-                append("URL literal yang ditemukan (maks. 12):\n")
-                append(urls.joinToString("\n"))
-                append("\nCatatan: URL dapat berupa endpoint sah, dokumentasi, atau string tidak aktif; perlu pemeriksaan reputasi dan konteks.")
+        return DexTriageResult(
+            groups = found.toMap(),
+            urls = urls.toList(),
+            scannedEntries = scannedEntries,
+            scannedBytes = scannedBytes
+        )
+    }
+
+    private fun formatDexTriage(triage: DexTriageResult): String = buildString {
+        append("DEX dipindai: " + triage.scannedEntries + " file; data dibaca: " + triage.scannedBytes + " byte. Batas: 300 entry / 24 MiB.\n")
+        if (triage.error != null) {
+            append("DEX tidak dapat diperiksa secara lengkap: " + triage.error + ".\n")
+        } else if (triage.groups.isEmpty()) {
+            append("Tidak ditemukan string indikator dari daftar triage ini. Ini bukan bukti tidak ada teknik penghindaran.\n")
+        } else {
+            for ((group, matches) in triage.groups) {
+                append("• " + group + ": " + matches.joinToString(", ") + "\n")
             }
-            append("\nInterpretasi: indikator hanya petunjuk statis. Aplikasi sah juga dapat memakai pemuatan dinamis, WebView, Accessibility, atau pemeriksaan lingkungan.")
         }
+        if (triage.urls.isNotEmpty()) {
+            append("URL literal yang ditemukan (maks. 12):\n")
+            append(triage.urls.joinToString("\n"))
+            append("\nCatatan: URL dapat berupa endpoint sah, dokumentasi, atau string tidak aktif; perlu pemeriksaan reputasi dan konteks.")
+        }
+        append("\nInterpretasi: indikator hanya petunjuk statis. Aplikasi sah juga dapat memakai pemuatan dinamis, WebView, Accessibility, atau pemeriksaan lingkungan.")
     }
 
     private fun queryName(uri: Uri): String? {
