@@ -35,6 +35,7 @@ class MainActivity : Activity() {
     private var uploadingReport = false
     private var reportUploadStatus: String? = null
     private var analystPlanSummary: String? = null
+    private var adaptiveScanPlan: AdaptiveScanPlan? = null
     private var assistantOpen = false
     private var assistantMessagesContainer: LinearLayout? = null
     private var assistantChatScroll: ScrollView? = null
@@ -335,14 +336,15 @@ class MainActivity : Activity() {
         pipelineStage(pipeline, "2  PEMINDAIAN & KORELASI", localState,
             "Aturan lokal dan Threat Correlation Engine memproses bukti yang tersedia.")
 
-        val additionalState = analystPlanSummary ?: when {
+        val localPlanState = adaptiveScanPlan?.summary ?: when {
             report == null -> "MENUNGGU HASIL PEMINDAIAN"
-            report!!.findings.any { it.severity == FindingSeverity.HIGH || it.severity == FindingSeverity.MEDIUM } ->
-                "ADA TEMUAN UNTUK DITINJAU • MENUNGGU ANALISIS SERVER"
-            else -> "MENUNGGU ANALISIS SERVER"
+            else -> "RENCANA LOKAL BELUM TERSEDIA"
         }
+        val serverPlanState = analystPlanSummary
+        val additionalState = listOfNotNull(localPlanState, serverPlanState)
+            .joinToString(" • ")
         pipelineStage(pipeline, "3  RENCANA TINDAK LANJUT", additionalState,
-            "Server menyusun rekomendasi berdasarkan bukti. Tindakan yang memerlukan file atau akses tambahan tetap menunggu pilihan pengguna.")
+            "Planner lokal memilih pemeriksaan yang relevan; rencana server menambahkan rekomendasi berbasis laporan yang disetujui pengguna.")
 
         val adviceState = when {
             report == null -> "MENUNGGU BUKTI"
@@ -484,6 +486,8 @@ class MainActivity : Activity() {
             page.addView(item, matchWrapWithTop(10))
         }
 
+        adaptiveScanPlan?.let { addAdaptiveScanPlan(page, it) }
+
         val shareButton = actionButton("BAGIKAN LAPORAN TEKS", surfaceAlt, primaryText)
         shareButton.setOnClickListener { shareReport(data) }
         page.addView(shareButton, matchWrapWithTop(10))
@@ -582,6 +586,63 @@ class MainActivity : Activity() {
             uploadCard.addView(label(it, 12f, primaryText))
         }
         page.addView(uploadCard, matchWrapWithTop(12))
+    }
+
+    private fun addAdaptiveScanPlan(page: LinearLayout, plan: AdaptiveScanPlan) {
+        val planCard = card()
+        planCard.addView(label("ADAPTIVE SCANNING ENGINE", 12f, accent, true))
+        planCard.addView(space(6))
+        planCard.addView(label(plan.summary, 14f, primaryText, true))
+        planCard.addView(space(5))
+        planCard.addView(label(plan.coverageNote, 11f, mutedText))
+        planCard.addView(space(10))
+
+        for (task in plan.tasks) {
+            val statusColor = when (task.status) {
+                AdaptiveScanStatus.COMPLETED -> accent
+                AdaptiveScanStatus.REQUIRES_USER_ACTION -> warning
+                AdaptiveScanStatus.NOT_NEEDED -> mutedText
+                AdaptiveScanStatus.UNAVAILABLE -> mutedText
+            }
+            planCard.addView(label(task.title, 13f, primaryText, true))
+            planCard.addView(space(3))
+            planCard.addView(label(task.status.label, 10f, statusColor, true))
+            planCard.addView(space(4))
+            planCard.addView(label(task.reason, 11f, mutedText))
+            if (task.action != null && !task.actionLabel.isNullOrBlank()) {
+                val actionButton = actionButton(task.actionLabel, surfaceAlt, primaryText)
+                actionButton.setOnClickListener { runAdaptiveAction(task.action) }
+                planCard.addView(actionButton, matchWrapWithTop(6))
+            }
+            planCard.addView(space(11))
+        }
+
+        page.addView(planCard, matchWrapWithTop(12))
+    }
+
+    private fun runAdaptiveAction(action: AdaptiveScanAction) {
+        when (action) {
+            AdaptiveScanAction.OPEN_FILE_INSPECTOR -> {
+                startActivity(Intent(this, FileInspectorActivity::class.java))
+            }
+            AdaptiveScanAction.OPEN_SYSTEM_UPDATES -> {
+                openSettingsScreen("android.settings.SYSTEM_UPDATE_SETTINGS")
+            }
+            AdaptiveScanAction.OPEN_SECURITY_SETTINGS -> {
+                openSettingsScreen(android.provider.Settings.ACTION_SECURITY_SETTINGS)
+            }
+            AdaptiveScanAction.OPEN_DEVELOPER_OPTIONS -> {
+                openSettingsScreen("android.settings.APPLICATION_DEVELOPMENT_SETTINGS")
+            }
+        }
+    }
+
+    private fun openSettingsScreen(action: String) {
+        try {
+            startActivity(Intent(action))
+        } catch (_: Exception) {
+            startActivity(Intent(android.provider.Settings.ACTION_SETTINGS))
+        }
     }
 
     private fun createAssistantPanel(): LinearLayout {
@@ -763,17 +824,22 @@ class MainActivity : Activity() {
         scanError = null
         reportUploadConsent = false
         reportUploadStatus = null
+        analystPlanSummary = null
+        adaptiveScanPlan = null
         render()
         executor.execute {
             try {
                 val result = SecurityScanner.scan(applicationContext)
+                val plan = AdaptiveScanPlanner.build(result)
                 runOnUiThread {
                     report = result
+                    adaptiveScanPlan = plan
                     scanning = false
                     render()
                 }
             } catch (error: Exception) {
                 runOnUiThread {
+                    adaptiveScanPlan = null
                     scanError = error.localizedMessage ?: "Terjadi kesalahan saat membaca status perangkat."
                     scanning = false
                     render()
