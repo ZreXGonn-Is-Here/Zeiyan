@@ -41,7 +41,7 @@ val verifyZeiyanFeatureRegistry by tasks.registering {
         val packagePath = "src/main/java/com/zeiyan/security/"
         val registryFile = file(packagePath + "FeatureIntelligenceEngine.kt")
         val registryText = registryFile.readText()
-        val ids = Regex("""id\\s*=\\s*"([^"]+)"""").findAll(registryText)
+        val ids = Regex("""id\s*=\s*"([^"]+)"""").findAll(registryText)
             .map { it.groupValues[1] }.toList()
 
         val expected = mapOf(
@@ -106,7 +106,7 @@ val verifyZeiyanFeatureRegistry by tasks.registering {
         }
 
         if (errors.isNotEmpty()) {
-            throw GradleException("ZEIYAN feature registry validation gagal:\\n- " + errors.joinToString("\\n- "))
+            throw GradleException("ZEIYAN feature registry validation gagal:\n- " + errors.joinToString("\n- "))
         }
         logger.lifecycle("ZEIYAN feature registry valid: ${ids.size} fitur, route UI dan activity cocok.")
     }
