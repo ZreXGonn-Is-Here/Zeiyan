@@ -112,7 +112,7 @@ object ZeiyanBackendApi {
         if (securityContext.isNotBlank()) {
             payload.put("context", securityContext.take(8000))
         }
-        return postJson(baseUrl, "/v1/chat", payload, token)
+        return postJson(baseUrl, "/v1/chat", payload, token, readTimeoutMs = 70_000)
     }
     fun normalizeBaseUrl(raw: String): String {
         val candidate = raw.trim().trimEnd('/')
@@ -253,12 +253,13 @@ object ZeiyanBackendApi {
         baseUrl: String,
         path: String,
         payload: JSONObject,
-        token: String?
+        token: String?,
+        readTimeoutMs: Int = 20_000
     ): JSONObject {
         val connection = (URL(baseUrl + path).openConnection() as HttpURLConnection).apply {
             requestMethod = "POST"
             connectTimeout = 10_000
-            readTimeout = 20_000
+            readTimeout = readTimeoutMs.coerceIn(5_000, 75_000)
             doOutput = true
             setRequestProperty("Accept", "application/json")
             setRequestProperty("Content-Type", "application/json; charset=utf-8")
