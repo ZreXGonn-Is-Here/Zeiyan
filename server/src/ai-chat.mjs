@@ -79,7 +79,7 @@ export async function generateAiChatReply({ messages, context = "", env = proces
     throw error;
   }
   const timeoutMs = Math.min(60_000, Math.max(5_000, Number(env.AI_TIMEOUT_MS ?? env.OPENAI_TIMEOUT_MS) || 30_000));
-  const maxTokens = Math.floor(Math.min(1200, Math.max(150, Number(env.AI_MAX_OUTPUT_TOKENS ?? env.OPENAI_MAX_OUTPUT_TOKENS) || 700));
+  const maxTokens = Math.floor(Math.min(1200, Math.max(150, Number(env.AI_MAX_OUTPUT_TOKENS ?? env.OPENAI_MAX_OUTPUT_TOKENS) || 700)));
   const request = providerRequest(config, messages, context, maxTokens);
   let response;
   try {
