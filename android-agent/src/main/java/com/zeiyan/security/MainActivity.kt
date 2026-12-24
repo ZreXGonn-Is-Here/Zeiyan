@@ -712,14 +712,13 @@ class MainActivity : Activity() {
                 assistantCloudConsent = checked
                 if (!checked) {
                     assistantStatusText = "MODE LOKAL • CHAT TIDAK DIKIRIM"
-                    statusLabel.text = assistantStatusText
                     assistantStatusLabel?.text = assistantStatusText
                 } else if (!BackendSession.hasSession(this@MainActivity)) {
                     assistantStatusText = "SERVER BELUM TERDAFTAR"
-                    statusLabel.text = assistantStatusText
+                assistantStatusLabel?.text = assistantStatusText
                 } else {
                     assistantStatusText = "MEMERIKSA KONFIGURASI SERVER..."
-                    statusLabel.text = assistantStatusText
+                assistantStatusLabel?.text = assistantStatusText
                     executor.execute {
                         val result = runCatching { ZeiyanBackendApi.health(this@MainActivity) }
                         runOnUiThread {
@@ -730,8 +729,7 @@ class MainActivity : Activity() {
                                     "PROVIDER AI TERKONFIGURASI • SIAP DITES"
                                 else -> "PROVIDER AI BELUM DIKONFIGURASI"
                             }
-                            statusLabel.text = assistantStatusText
-                        assistantStatusLabel?.text = assistantStatusText
+                    assistantStatusLabel?.text = assistantStatusText
                         }
                     }
                 }
@@ -810,7 +808,7 @@ class MainActivity : Activity() {
 
             if (!assistantCloudConsent) {
                 assistantStatusText = "MODE LOKAL • CHAT TIDAK DIKIRIM"
-                statusLabel.text = assistantStatusText
+                assistantStatusLabel?.text = assistantStatusText
                 chatLines += ChatLine(false, companion.reply(question, report, analystPlanSummary, apkReviewContext))
                 refreshAssistantMessages()
                 return@sendQuestion
@@ -818,7 +816,7 @@ class MainActivity : Activity() {
 
             if (!BackendSession.hasSession(this)) {
                 assistantStatusText = "SERVER BELUM TERDAFTAR • MODE LOKAL"
-                statusLabel.text = assistantStatusText
+                assistantStatusLabel?.text = assistantStatusText
                 chatLines += ChatLine(
                     false,
                     "AI online belum dapat digunakan karena perangkat belum terdaftar ke server. Tidak ada pesan yang dikirim.\n\nJawaban lokal:\n" +
@@ -836,7 +834,7 @@ class MainActivity : Activity() {
             chatLines += pendingLine
             assistantSending = true
             assistantStatusText = "AI ONLINE • SEDANG MEMPROSES"
-            statusLabel.text = assistantStatusText
+                assistantStatusLabel?.text = assistantStatusText
             assistantSendButton?.isEnabled = false
             refreshAssistantMessages()
 
@@ -849,11 +847,11 @@ class MainActivity : Activity() {
                     val onlineReply = result.getOrNull()?.optString("reply")?.trim().orEmpty()
                     if (result.isSuccess && onlineReply.isNotEmpty()) {
                         assistantStatusText = "AI ONLINE • RESPONS DITERIMA"
-                        statusLabel.text = assistantStatusText
+                assistantStatusLabel?.text = assistantStatusText
                         chatLines += ChatLine(false, onlineReply)
                     } else {
                         assistantStatusText = "AI ONLINE TIDAK TERSEDIA • MODE LOKAL"
-                        statusLabel.text = assistantStatusText
+                assistantStatusLabel?.text = assistantStatusText
                         val reason = result.exceptionOrNull()?.message ?: "Respons AI kosong atau tidak valid."
                         chatLines += ChatLine(
                             false,
