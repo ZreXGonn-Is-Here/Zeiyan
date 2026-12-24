@@ -2,6 +2,7 @@ package com.zeiyan.security
 
 import android.app.Activity
 import android.content.Intent
+import android.net.Uri
 import android.content.res.ColorStateList
 import android.graphics.Color
 import android.graphics.Typeface
@@ -125,6 +126,48 @@ class MainActivity : Activity() {
             startActivity(Intent(this, ServerSettingsActivity::class.java))
         }
         page.addView(serverButton, matchWrapWithTop(8))
+
+        val permissionCard = card()
+        permissionCard.addView(label("PUSAT PERIZINAN & AKSES", 12f, accent, true))
+        permissionCard.addView(space(7))
+        permissionCard.addView(label(
+            "Kelola akses ZEIYAN dari satu tempat. Android tetap menampilkan dialog atau halaman sistem untuk akses khusus.",
+            13f, primaryText
+        ))
+        permissionCard.addView(space(9))
+        permissionCard.addView(label("INTERNET • AKSES NORMAL", 12f, primaryText, true))
+        permissionCard.addView(label(
+            "Dipakai hanya saat fitur server digunakan. Tidak memerlukan persetujuan runtime terpisah.",
+            11f, mutedText
+        ))
+        permissionCard.addView(space(7))
+        permissionCard.addView(label("INVENTAR APLIKASI • AKSES KHUSUS", 12f, primaryText, true))
+        permissionCard.addView(label(
+            "ZEIYAN mendeklarasikan visibilitas paket untuk inventaris keamanan lokal. Android tidak menampilkan tombol izin runtime untuk akses ini; distribusi melalui Google Play tetap tunduk pada kebijakan izin paket.",
+            11f, mutedText
+        ))
+        permissionCard.addView(space(7))
+        permissionCard.addView(label("FILE / APK • PILIH MANUAL", 12f, primaryText, true))
+        permissionCard.addView(label(
+            "File hanya dapat dibaca setelah kamu memilihnya melalui pemilih file Android. Tidak perlu memberi akses seluruh penyimpanan.",
+            11f, mutedText
+        ))
+        permissionCard.addView(space(7))
+        permissionCard.addView(label("KIRIM LAPORAN • PERSETUJUAN TERPISAH", 12f, primaryText, true))
+        permissionCard.addView(label(
+            "Laporan tidak dikirim otomatis. Kamu harus mencentang persetujuan pada bagian analisis server.",
+            11f, mutedText
+        ))
+        val managePermissions = actionButton("KELOLA IZIN DI PENGATURAN ANDROID", surfaceAlt, primaryText)
+        managePermissions.setOnClickListener {
+            val settingsIntent = Intent(
+                android.provider.Settings.ACTION_APPLICATION_DETAILS_SETTINGS,
+                Uri.parse("package:" + packageName)
+            )
+            startActivity(settingsIntent)
+        }
+        permissionCard.addView(managePermissions, matchWrapWithTop(10))
+        page.addView(permissionCard, matchWrapWithTop(12))
 
         val codeButton = actionButton(
             "ANALISIS KODE TERPILIH",
