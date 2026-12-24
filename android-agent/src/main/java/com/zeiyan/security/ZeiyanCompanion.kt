@@ -25,7 +25,7 @@ class ZeiyanCompanion {
             }
             val matching = report.findings.filter { finding ->
                 val terms = listOf(finding.title, finding.category, finding.id, finding.evidence, finding.explanation)
-                terms.any { term -> q.split(Regex("\\\\s+")).filter { it.length >= 4 }.any { term.contains(it, true) } }
+                terms.any { term -> q.split(Regex("\\s+")).filter { it.length >= 4 }.any { term.contains(it, true) } }
             }
             val selected = when {
                 matching.isNotEmpty() -> matching
