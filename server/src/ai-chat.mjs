@@ -25,6 +25,8 @@ function extractOutputText(payload) {
     for (const part of item.content) {
       if (part?.type === "output_text" && typeof part.text === "string" && part.text.trim()) {
         pieces.push(part.text.trim());
+      } else if (part?.type === "refusal" && typeof part.refusal === "string" && part.refusal.trim()) {
+        pieces.push(part.refusal.trim());
       }
     }
   }
@@ -45,7 +47,7 @@ export async function generateAiChatReply({
 
   const model = env.OPENAI_MODEL.trim();
   const timeoutMs = Math.min(60_000, Math.max(5_000, Number(env.OPENAI_TIMEOUT_MS) || 30_000));
-  const maxOutputTokens = Math.min(1200, Math.max(150, Number(env.OPENAI_MAX_OUTPUT_TOKENS) || 700));
+  const maxOutputTokens = Math.floor(Math.min(1200, Math.max(150, Number(env.OPENAI_MAX_OUTPUT_TOKENS) || 700)));
   const input = [];
 
   if (context.trim()) {
