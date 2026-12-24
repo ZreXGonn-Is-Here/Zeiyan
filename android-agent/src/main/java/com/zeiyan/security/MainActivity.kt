@@ -725,8 +725,10 @@ class MainActivity : Activity() {
                             val health = result.getOrNull()
                             assistantStatusText = when {
                                 result.isFailure -> "SERVER TIDAK TERJANGKAU"
-                                health?.optBoolean("aiEnabled", false) == true ->
-                                    "PROVIDER AI TERKONFIGURASI • SIAP DITES"
+                                health?.optBoolean("aiEnabled", false) == true -> {
+                                    val provider = health.optString("aiProvider", "cloud").uppercase(java.util.Locale.ROOT)
+                                    "$provider TERKONFIGURASI • SIAP DITES"
+                                }
                                 else -> "PROVIDER AI BELUM DIKONFIGURASI"
                             }
                     assistantStatusLabel?.text = assistantStatusText
