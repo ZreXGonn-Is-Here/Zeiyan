@@ -107,7 +107,7 @@ class MainActivity : Activity() {
         page.addView(scanButton, matchWrapWithTop(12))
 
         val fileButton = actionButton(
-            "PERIKSA FILE YANG DIPILIH",
+            "PERIKSA FILE / ANALISIS APK",
             surfaceAlt,
             primaryText
         )
