@@ -639,7 +639,7 @@ class MainActivity : Activity() {
         }
         transcriptScroll.addView(
             transcript,
-            ScrollView.LayoutParams(
+            FrameLayout.LayoutParams(
                 ViewGroup.LayoutParams.MATCH_PARENT,
                 ViewGroup.LayoutParams.WRAP_CONTENT
             )
