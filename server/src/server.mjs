@@ -5,6 +5,7 @@ import { randomBytes, createHash, timingSafeEqual, randomUUID } from "node:crypt
 import { readStore, updateStore } from "./store.mjs";
 import { normalizeReportPayload } from "./validation.mjs";
 import { analyzeNormalizedScan } from "./analyzer.mjs";
+import { buildAnalystPlan } from "./analyst.mjs";
 import { analyzeSourceCodeRequest } from "./code-analyzer.mjs";
 
 const app = express();
@@ -277,6 +278,29 @@ app.post("/v1/analyze", requireDevice, (req, res) => {
       return res.status(400).json({ error: error.message });
     }
     return res.status(500).json({ error: "analysis_failed" });
+  }
+});
+
+
+/**
+ * Produces a transparent follow-up plan from the same consented report schema.
+ * This endpoint does not run scans or call an AI provider.
+ */
+app.post("/v1/analyst/plan", requireDevice, (req, res) => {
+  try {
+    const scan = normalizeReportPayload(req.body);
+    const analysis = analyzeNormalizedScan(scan);
+    const plan = buildAnalystPlan(scan, analysis);
+    return res.status(200).json({
+      plan,
+      notice: "Deterministic recommendations only. No additional scan was run and no AI provider was called."
+    });
+  } catch (error) {
+    if (error.message?.startsWith("invalid_") || error.message === "explicit_consent_required" ||
+        error.message === "unsupported_scan_schema") {
+      return res.status(400).json({ error: error.message });
+    }
+    return res.status(500).json({ error: "analyst_plan_failed" });
   }
 });
 
