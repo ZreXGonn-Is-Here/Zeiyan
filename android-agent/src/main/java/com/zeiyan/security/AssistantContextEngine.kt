@@ -31,7 +31,8 @@ object AssistantContextEngine {
                 val high = report.findings.count { it.severity == FindingSeverity.HIGH }
                 val medium = report.findings.count { it.severity == FindingSeverity.MEDIUM }
                 val low = report.findings.count { it.severity == FindingSeverity.LOW }
-                sections += "JUMLAH TEMUAN: HIGH=$high; MEDIUM=$medium; LOW=$low; TOTAL=${report.findings.size}."
+                val info = report.findings.count { it.severity == FindingSeverity.INFO }
+                sections += "JUMLAH TEMUAN: HIGH=$high; MEDIUM=$medium; LOW=$low; INFO=$info; TOTAL=${report.findings.size}."
                 report.findings.take(12).forEachIndexed { index, finding ->
                     sections += "TEMUAN ${index + 1}: [${finding.severity.label}] ${finding.title}. Bukti: ${finding.evidence.take(350)}. Penjelasan: ${finding.explanation.take(350)}. Rekomendasi: ${finding.recommendation.take(250)}."
                 }
