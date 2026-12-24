@@ -215,6 +215,45 @@ class MainActivity : Activity() {
         )
         page.addView(deviceCard, matchWrap())
 
+        val appCard = card()
+        appCard.addView(label("APP INTELLIGENCE • INVENTAR LOKAL", 12f, accent, true))
+        appCard.addView(space(7))
+        appCard.addView(label(
+            "Paket terbaca: " + data.appInventory.size +
+                " • Memiliki izin sensitif aktif: " + data.appsWithGrantedSensitivePermissions,
+            13f, primaryText, true
+        ))
+        appCard.addView(space(6))
+        appCard.addView(label(
+            "Daftar diproses di perangkat dan tidak dimasukkan ke laporan postur server. Flag debug, installer tidak diketahui, dan izin sensitif bukan bukti malware.",
+            12f, mutedText
+        ))
+        appCard.addView(space(8))
+        data.appInventory.take(80).forEach { app ->
+            val flags = mutableListOf<String>()
+            if (app.isSystemApp) flags += "SISTEM"
+            if (app.isDebuggable) flags += "DEBUGGABLE"
+            if (app.grantedSensitivePermissions.isNotEmpty()) {
+                flags += "IZIN SENSITIF: " + app.grantedSensitivePermissions.size
+            }
+            appCard.addView(label(app.label, 14f, primaryText, true))
+            appCard.addView(label(app.packageName + " • v" + app.versionName, 10f, mutedText))
+            appCard.addView(label(
+                (if (flags.isEmpty()) "Tidak ada indikator metadata khusus" else flags.joinToString(" • ")) +
+                    " • Installer: " + app.installer +
+                    " • Sertifikat SHA-256: " + app.signingCertificateSha256,
+                10f, mutedText
+            ))
+            appCard.addView(space(7))
+        }
+        if (data.appInventory.size > 80) {
+            appCard.addView(label(
+                "Menampilkan 80 dari " + data.appInventory.size + " paket. Inventaris lengkap tetap dihitung lokal.",
+                11f, warning
+            ))
+        }
+        page.addView(appCard, matchWrapWithTop(12))
+
         val high = data.findings.count { it.severity == FindingSeverity.HIGH }
         val medium = data.findings.count { it.severity == FindingSeverity.MEDIUM }
         val summary = card()
