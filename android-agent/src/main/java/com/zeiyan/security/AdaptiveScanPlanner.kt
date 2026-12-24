@@ -34,8 +34,18 @@ data class AdaptiveScanPlan(
     val coverageNote: String
 )
 
+data class ApkReviewContext(
+    val packageName: String,
+    val score: Int,
+    val riskBand: String,
+    val evidenceStrength: String,
+    val matchedSignals: List<String>,
+    val correlatedPatterns: List<String>,
+    val coverageNote: String
+)
+
 object AdaptiveScanPlanner {
-    fun build(report: ScanReport): AdaptiveScanPlan {
+    fun build(report: ScanReport, apkReview: ApkReviewContext? = null): AdaptiveScanPlan {
         val tasks = mutableListOf<AdaptiveScanTask>()
 
         tasks += AdaptiveScanTask(
@@ -44,6 +54,44 @@ object AdaptiveScanPlanner {
             status = AdaptiveScanStatus.COMPLETED,
             reason = "Pemeriksaan lokal sudah membaca security patch, kunci layar, status ADB/developer options, dan metadata paket yang terlihat."
         )
+
+        if (apkReview != null) {
+            tasks += AdaptiveScanTask(
+                id = "apk_correlation",
+                title = "Korelasi APK: ${apkReview.packageName}",
+                status = AdaptiveScanStatus.COMPLETED,
+                reason = "Skor prioritas tinjauan ${apkReview.score}/100 • ${apkReview.riskBand}. Kekuatan bukti: ${apkReview.evidenceStrength}. Ini bukan probabilitas malware atau vonis."
+            )
+            if (apkReview.score >= 35 || apkReview.correlatedPatterns.isNotEmpty()) {
+                tasks += AdaptiveScanTask(
+                    id = "apk_manual_review",
+                    title = "Verifikasi hasil APK sebelum mempercayai atau memasangnya",
+                    status = AdaptiveScanStatus.REQUIRES_USER_ACTION,
+                    reason = buildString {
+                        append("Tinjau kecocokan izin, sumber file, sertifikat, dan pola berikut bersama fungsi aplikasi. ")
+                        if (apkReview.correlatedPatterns.isNotEmpty()) {
+                            append("Pola: ")
+                            append(apkReview.correlatedPatterns.take(3).joinToString(" • "))
+                            append(". ")
+                        }
+                        append("ZEIYAN belum memeriksa reputasi URL atau perilaku runtime dan tidak menyarankan instalasi berdasarkan skor ini.")
+                    }
+                )
+            } else {
+                tasks += AdaptiveScanTask(
+                    id = "apk_manual_review",
+                    title = "Hasil APK tidak memicu tindak lanjut prioritas tinggi",
+                    status = AdaptiveScanStatus.NOT_NEEDED,
+                    reason = "Aturan korelasi saat ini tidak menemukan kombinasi indikator prioritas tinggi. Tetap verifikasi sumber APK; hasil statis tidak membuktikan file aman."
+                )
+            }
+            tasks += AdaptiveScanTask(
+                id = "apk_reputation",
+                title = "Pemeriksaan reputasi hash / URL eksternal",
+                status = AdaptiveScanStatus.UNAVAILABLE,
+                reason = "Belum ada layanan reputasi ancaman yang terhubung. Hash dan URL yang ditemukan tidak dikirim atau dicocokkan ke layanan eksternal."
+            )
+        }
 
         if (report.patchAgeDays == null || report.patchAgeDays > 180L) {
             tasks += AdaptiveScanTask(
@@ -116,6 +164,10 @@ object AdaptiveScanPlanner {
 
         val actionCount = tasks.count { it.status == AdaptiveScanStatus.REQUIRES_USER_ACTION }
         val summary = when {
+            apkReview != null && actionCount > 0 ->
+                "APK ${apkReview.packageName} sudah dikorelasikan; ada $actionCount hal yang perlu ditinjau pengguna."
+            apkReview != null ->
+                "APK ${apkReview.packageName} sudah dikorelasikan; tidak ada tindak lanjut prioritas tambahan dari aturan saat ini."
             actionCount > 0 -> "$actionCount tindak lanjut tersedia; belum ada yang dijalankan tanpa pilihan pengguna."
             else -> "Tidak ada tindak lanjut tambahan yang diwajibkan oleh bukti lokal saat ini."
         }
