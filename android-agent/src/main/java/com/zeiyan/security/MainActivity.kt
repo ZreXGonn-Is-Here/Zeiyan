@@ -41,6 +41,8 @@ class MainActivity : Activity() {
     private var assistantCloudConsent = false
     private var assistantSending = false
     private var assistantStatusText = "MODE LOKAL • AI ONLINE BELUM DIPERIKSA"
+    private var assistantStatusLabel: TextView? = null
+    private var assistantSendButton: Button? = null
     private var assistantMessagesContainer: LinearLayout? = null
     private var assistantChatScroll: ScrollView? = null
 
@@ -671,6 +673,7 @@ class MainActivity : Activity() {
         heading.addView(space(3))
         val statusLabel = label(assistantStatusText, 9f, mutedText, true)
         heading.addView(statusLabel)
+        assistantStatusLabel = statusLabel
         header.addView(
             heading,
             LinearLayout.LayoutParams(0, ViewGroup.LayoutParams.WRAP_CONTENT, 1f)
@@ -710,6 +713,7 @@ class MainActivity : Activity() {
                 if (!checked) {
                     assistantStatusText = "MODE LOKAL • CHAT TIDAK DIKIRIM"
                     statusLabel.text = assistantStatusText
+                    assistantStatusLabel?.text = assistantStatusText
                 } else if (!BackendSession.hasSession(this@MainActivity)) {
                     assistantStatusText = "SERVER BELUM TERDAFTAR"
                     statusLabel.text = assistantStatusText
@@ -727,6 +731,7 @@ class MainActivity : Activity() {
                                 else -> "PROVIDER AI BELUM DIKONFIGURASI"
                             }
                             statusLabel.text = assistantStatusText
+                        assistantStatusLabel?.text = assistantStatusText
                         }
                     }
                 }
@@ -771,6 +776,7 @@ class MainActivity : Activity() {
         }
         val input = EditText(this).apply {
             hint = "Tanya kondisi perangkat..."
+            filters = arrayOf(android.text.InputFilter.LengthFilter(2000))
             setHintTextColor(mutedText)
             setTextColor(primaryText)
             textSize = 13f
@@ -791,7 +797,9 @@ class MainActivity : Activity() {
         val sendButton = actionButton("KIRIM", accent, Color.rgb(7, 24, 28)).apply {
             minHeight = dp(48)
             textSize = 11f
+            isEnabled = !assistantSending
         }
+        assistantSendButton = sendButton
         val sendQuestion: () -> Unit = sendQuestion@{
             val question = input.text?.toString()?.trim().orEmpty()
             if (question.isEmpty() || assistantSending) return@sendQuestion
@@ -829,7 +837,7 @@ class MainActivity : Activity() {
             assistantSending = true
             assistantStatusText = "AI ONLINE • SEDANG MEMPROSES"
             statusLabel.text = assistantStatusText
-            sendButton.isEnabled = false
+            assistantSendButton?.isEnabled = false
             refreshAssistantMessages()
 
             executor.execute {
@@ -854,7 +862,7 @@ class MainActivity : Activity() {
                         )
                     }
                     assistantSending = false
-                    sendButton.isEnabled = true
+                    assistantSendButton?.isEnabled = true
                     while (chatLines.size > 40) chatLines.removeAt(0)
                     refreshAssistantMessages()
                 }
