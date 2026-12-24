@@ -72,6 +72,7 @@ val verifyZeiyanFeatureRegistry by tasks.registering {
             ),
             "offline_assistant" to listOf(
                 "MainActivity.kt" to "ZEIYAN ASSISTANT",
+                "MainActivity.kt" to "Buka asisten ZEIYAN",
                 "MainActivity.kt" to "Tanya kondisi perangkat..."
             ),
             "online_ai_chat" to listOf("MainActivity.kt" to "IZINKAN CHAT AI ONLINE UNTUK SESI INI"),
@@ -97,6 +98,13 @@ val verifyZeiyanFeatureRegistry by tasks.registering {
                 } else if (!source.readText().contains(token)) {
                     errors += "$id: label/route '$token' tidak ditemukan di $sourceName"
                 }
+            }
+        }
+
+        val navigationBlock = registryText.substringAfter("fun answerNavigation").substringBefore("fun buildContext")
+        listOf("apk", "kode", "izin", "server", "bagikan", "ai online", "asisten", "planner", "scan", "fitur apa").forEach { keyword ->
+            if (!navigationBlock.contains(keyword, ignoreCase = true)) {
+                errors += "Panduan navigasi tidak memiliki pemetaan kata kunci: $keyword"
             }
         }
 
