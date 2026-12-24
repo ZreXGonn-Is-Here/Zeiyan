@@ -149,6 +149,38 @@ object FeatureIntelligenceEngine {
         )
     )
 
+    fun answerNavigation(question: String): String? {
+        val q = question.lowercase()
+        val asksNavigation = listOf("cara", "bagaimana", "dimana", "di mana", "buka", "gunakan", "pakai", "menu", "tombol", "fitur").any { q.contains(it) }
+        if (!asksNavigation) return null
+
+        if (listOf("fitur apa", "fitur yang ada", "fitur zeiyan", "apa saja fitur").any { q.contains(it) }) {
+            return "Fitur ZEIYAN saat ini: pemeriksaan lokal; pemeriksaan file dan analisis APK; pusat perizinan; pendaftaran server; analisis kode pilihan; berbagi dan analisis laporan; asisten lokal/AI online bersyarat; serta rencana tindak lanjut adaptif. Tanyakan nama fitur untuk langkah penggunaannya. Beberapa fitur memerlukan server atau persetujuan."
+        }
+
+        val selected = when {
+            listOf("apk", "file", "hash").any { q.contains(it) } -> features.first { it.id == "file_hash_and_apk_static_analysis" }
+            listOf("kode", "source", "program").any { q.contains(it) } -> features.first { it.id == "source_code_analysis" }
+            listOf("izin", "permission", "akses aplikasi").any { q.contains(it) } -> features.first { it.id == "permission_and_app_settings" }
+            listOf("server", "daftar perangkat", "pendaftaran", "cabut akses").any { q.contains(it) } -> features.first { it.id == "server_enrollment" }
+            listOf("bagikan", "share", "laporan teks").any { q.contains(it) } -> features.first { it.id == "share_scan_report" }
+            listOf("chat online", "ai online", "ai daring", "percakapan online").any { it.contains(q) || q.contains(it) } -> features.first { it.id == "online_ai_chat" }
+            listOf("asisten", "chat", "teman ai").any { q.contains(it) } -> features.first { it.id == "offline_assistant" }
+            listOf("tindak lanjut", "planner", "rencana").any { q.contains(it) } -> features.first { it.id == "adaptive_follow_up_plan" }
+            listOf("scan", "pemeriksaan", "pemindaian").any { q.contains(it) } -> features.first { it.id == "local_security_scan" }
+            else -> return null
+        }
+
+        return buildString {
+            append("FITUR: ${selected.name} • ${selected.availability.label}\n")
+            append("Lokasi: ${selected.location}\nTombol: ${selected.entryPoint}\n")
+            append("Langkah: ")
+            append(selected.steps.joinToString(" "))
+            append("\nSyarat: ${selected.prerequisites}")
+            append("\nBatasan: ${selected.boundaries}")
+        }
+    }
+
     fun buildContext(): String = buildString {
         appendLine("ZEIYAN FEATURE REGISTRY • FITUR DAN NAVIGASI AKTUAL")
         appendLine("Jawab cara penggunaan dari data ini. Gunakan nama tombol persis. Jangan menciptakan menu/izin. Pengguna sendiri melakukan tindakan.")
