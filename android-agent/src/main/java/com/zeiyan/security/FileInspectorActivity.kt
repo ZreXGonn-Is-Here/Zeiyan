@@ -2,11 +2,14 @@ package com.zeiyan.security
 
 import android.app.Activity
 import android.content.Intent
+import android.content.pm.PackageInfo
+import android.content.pm.PackageManager
 import android.database.Cursor
 import android.graphics.Color
 import android.graphics.Typeface
 import android.graphics.drawable.GradientDrawable
 import android.net.Uri
+import android.os.Build
 import android.os.Bundle
 import android.provider.OpenableColumns
 import android.view.ViewGroup
@@ -14,9 +17,10 @@ import android.widget.Button
 import android.widget.LinearLayout
 import android.widget.ScrollView
 import android.widget.TextView
+import java.io.File
 import java.security.MessageDigest
 
-/** User-initiated local file metadata and SHA-256 inspection. */
+/** User-initiated local file hashing and static APK metadata inspection. */
 class FileInspectorActivity : Activity() {
     private val bg = Color.rgb(10, 17, 26)
     private val cardColor = Color.rgb(18, 30, 42)
@@ -33,13 +37,19 @@ class FileInspectorActivity : Activity() {
             setPadding(dp(18), dp(22), dp(18), dp(28))
             setBackgroundColor(bg)
         }
-        page.addView(text("PEMERIKSAAN FILE", 22f, accent, true), match())
+        page.addView(text("PEMERIKSAAN FILE & APK", 22f, accent, true), match())
         page.addView(space(8))
-        page.addView(text("Pilih file sendiri melalui pemilih dokumen Android. ZEIYAN akan membaca metadata dan menghitung SHA-256 secara lokal.", 14f, mainText), match())
+        page.addView(text(
+            "Pilih file melalui pemilih dokumen Android. Untuk APK, ZEIYAN membaca metadata paket, izin, komponen, dan sertifikat tanpa memasang atau menjalankannya.",
+            14f, mainText
+        ), match())
         page.addView(space(12))
-        page.addView(text("Batas ukuran: 100 MiB. File tidak dijalankan, diubah, atau dikirim ke server. Hash saja belum dapat menentukan apakah file berbahaya.", 12f, muted), match())
+        page.addView(text(
+            "Batas ukuran 150 MiB. Analisis dilakukan lokal; file tidak diunggah, diubah, dipasang, atau dieksekusi. Hasil statis bukan jaminan deteksi malware.",
+            12f, muted
+        ), match())
         val choose = Button(this).apply {
-            text = "PILIH FILE"
+            text = "PILIH FILE / APK"
             isAllCaps = false
             setTextColor(Color.rgb(7, 24, 28))
             backgroundTintList = android.content.res.ColorStateList.valueOf(accent)
@@ -83,22 +93,127 @@ class FileInspectorActivity : Activity() {
 
     private fun inspect(uri: Uri): String {
         val name = queryName(uri) ?: "Nama file tidak tersedia"
+        val isApk = name.lowercase().endsWith(".apk")
         val digest = MessageDigest.getInstance("SHA-256")
         var total = 0L
-        val maxBytes = 100L * 1024L * 1024L
-        val stream = contentResolver.openInputStream(uri) ?: error("Android tidak dapat membuka file ini.")
-        stream.use { input ->
-            val buffer = ByteArray(8192)
-            while (true) {
-                val count = input.read(buffer)
-                if (count < 0) break
-                total += count
-                require(total <= maxBytes) { "Ukuran file melebihi batas 100 MiB. Tidak ada hasil hash yang dibuat." }
-                digest.update(buffer, 0, count)
+        val maxBytes = 150L * 1024L * 1024L
+        val tempApk = if (isApk) File.createTempFile("zeiyan-apk-", ".apk", cacheDir) else null
+        try {
+            val output = tempApk?.outputStream()
+            val input = contentResolver.openInputStream(uri)
+                ?: error("Android tidak dapat membuka file ini.")
+            input.use { source ->
+                output?.use { target ->
+                    val buffer = ByteArray(8192)
+                    while (true) {
+                        val count = source.read(buffer)
+                        if (count < 0) break
+                        total += count
+                        require(total <= maxBytes) {
+                            "Ukuran file melebihi batas 150 MiB. Pemeriksaan dihentikan."
+                        }
+                        digest.update(buffer, 0, count)
+                        target.write(buffer, 0, count)
+                    }
+                } ?: run {
+                    val buffer = ByteArray(8192)
+                    while (true) {
+                        val count = source.read(buffer)
+                        if (count < 0) break
+                        total += count
+                        require(total <= maxBytes) {
+                            "Ukuran file melebihi batas 150 MiB. Pemeriksaan dihentikan."
+                        }
+                        digest.update(buffer, 0, count)
+                    }
+                }
             }
+            val hash = digest.digest().joinToString("") { "%02x".format(it) }
+            val base = "FILE DIPERIKSA\n\nNama: $name\nUkuran dibaca: $total byte\nSHA-256:\n$hash"
+            return if (isApk && tempApk != null) base + "\n\n" + analyzeApk(tempApk)
+            else base + "\n\nINTERPRETASI\nHash adalah sidik jari digital file. Hash belum dibandingkan dengan database ancaman, jadi belum menjadi verdict aman/berbahaya."
+        } finally {
+            tempApk?.delete()
         }
-        val hash = digest.digest().joinToString("") { "%02x".format(it) }
-        return "FILE DIPERIKSA\n\nNama: $name\nUkuran dibaca: $total byte\nSHA-256:\n$hash\n\nINTERPRETASI\nHash adalah sidik jari digital file. Hash ini belum dibandingkan dengan database ancaman, jadi ZEIYAN belum dapat memberi verdict aman/berbahaya. Jangan menginstal atau membuka file yang sumbernya tidak kamu percaya."
+    }
+
+    @Suppress("DEPRECATION")
+    private fun analyzeApk(apk: File): String {
+        val flags = (PackageManager.GET_PERMISSIONS or
+            PackageManager.GET_ACTIVITIES or
+            PackageManager.GET_SERVICES or
+            PackageManager.GET_RECEIVERS or
+            PackageManager.GET_PROVIDERS or
+            if (Build.VERSION.SDK_INT >= 28) PackageManager.GET_SIGNING_CERTIFICATES
+            else PackageManager.GET_SIGNATURES).toLong()
+        val info = if (Build.VERSION.SDK_INT >= 33) {
+            packageManager.getPackageArchiveInfo(
+                apk.absolutePath,
+                PackageManager.PackageInfoFlags.of(flags)
+            )
+        } else {
+            packageManager.getPackageArchiveInfo(apk.absolutePath, flags.toInt())
+        } ?: return "APK STATIC ANALYSIS\nFormat APK tidak dapat dibaca PackageManager. File tidak dijalankan."
+
+        val appInfo = info.applicationInfo
+        val packageName = info.packageName ?: "Tidak tersedia"
+        val version = if (Build.VERSION.SDK_INT >= 28) info.longVersionCode.toString()
+            else @Suppress("DEPRECATION") info.versionCode.toString()
+        val requested = info.requestedPermissions.orEmpty().distinct()
+        val dangerous = requested.filter { permission ->
+            runCatching {
+                packageManager.getPermissionInfo(permission, 0).protectionLevel and
+                    android.content.pm.PermissionInfo.PROTECTION_DANGEROUS != 0
+            }.getOrDefault(false)
+        }
+        val activities = info.activities.orEmpty()
+        val services = info.services.orEmpty()
+        val receivers = info.receivers.orEmpty()
+        val providers = info.providers.orEmpty()
+        val exportedWithoutPermission = (
+            activities.filter { it.exported && it.permission.isNullOrBlank() }.size +
+            services.filter { it.exported && it.permission.isNullOrBlank() }.size +
+            receivers.filter { it.exported && it.permission.isNullOrBlank() }.size +
+            providers.filter { it.exported && it.readPermission.isNullOrBlank() && it.writePermission.isNullOrBlank() }.size
+        )
+        val debuggable = appInfo != null &&
+            (appInfo.flags and android.content.pm.ApplicationInfo.FLAG_DEBUGGABLE) != 0
+        val certs = runCatching {
+            val signatures = if (Build.VERSION.SDK_INT >= 28) {
+                info.signingInfo?.apkContentsSigners
+            } else {
+                @Suppress("DEPRECATION")
+                info.signatures
+            }
+            signatures.orEmpty().map { signature ->
+                MessageDigest.getInstance("SHA-256").digest(signature.toByteArray())
+                    .joinToString("") { "%02x".format(it) }
+            }.distinct()
+        }.getOrDefault(emptyList())
+
+        val notes = mutableListOf<String>()
+        if (debuggable) notes += "Build APK mengaktifkan debuggable; lazim pada build pengembangan."
+        if (dangerous.isNotEmpty()) notes += "APK meminta ${dangerous.size} izin kategori dangerous. Periksa kesesuaiannya dengan fungsi aplikasi."
+        if (exportedWithoutPermission > 0) notes += "$exportedWithoutPermission komponen exported tidak mendeklarasikan permission pembatas pada metadata yang diperiksa. Tinjau intent-filter dan desain aksesnya."
+        if (certs.isEmpty()) notes += "Sertifikat penandatangan tidak berhasil dibaca."
+        if (notes.isEmpty()) notes += "Tidak ada indikator statis sederhana dari aturan dasar ini. Itu bukan bukti APK aman."
+
+        return buildString {
+            append("APK STATIC ANALYSIS\n")
+            append("Package: $packageName\nVersi: $version\n")
+            append("Debuggable: $debuggable\n")
+            append("Izin diminta: ${requested.size}\n")
+            append("Izin kategori dangerous: ${dangerous.size}\n")
+            append("Activity / Service / Receiver / Provider: ${activities.size} / ${services.size} / ${receivers.size} / ${providers.size}\n")
+            append("Komponen exported tanpa permission eksplisit: $exportedWithoutPermission\n")
+            append("Sertifikat SHA-256:\n")
+            append(if (certs.isEmpty()) "Tidak tersedia" else certs.joinToString("\n"))
+            append("\n\nIZIN YANG DIMINTA\n")
+            append(if (requested.isEmpty()) "Tidak ada metadata izin." else requested.joinToString("\n"))
+            append("\n\nCATATAN ANALISIS\n")
+            append(notes.joinToString("\n• ", prefix = "• "))
+            append("\n\nBatasan: pemeriksaan ini membaca metadata APK, bukan membongkar seluruh perilaku kode. Komponen exported tidak otomatis rentan; konteks dan validasi akses tetap diperlukan. APK tidak dipasang atau dijalankan.")
+        }
     }
 
     private fun queryName(uri: Uri): String? {
