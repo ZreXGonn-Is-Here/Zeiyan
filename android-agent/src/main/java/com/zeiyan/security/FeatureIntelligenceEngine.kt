@@ -183,14 +183,12 @@ object FeatureIntelligenceEngine {
 
     fun buildContext(): String = buildString {
         appendLine("ZEIYAN FEATURE REGISTRY • FITUR DAN NAVIGASI AKTUAL")
-        appendLine("Jawab cara penggunaan dari data ini. Gunakan nama tombol persis. Jangan menciptakan menu/izin. Pengguna sendiri melakukan tindakan.")
+        appendLine("Pakai nama tombol persis. Jangan mengarang menu atau izin; tindakan dilakukan pengguna.")
         features.forEach { f ->
-            appendLine("${f.id}: ${f.name} [${f.availability.label}]")
-            appendLine("Lokasi/tombol: ${f.location} > ${f.entryPoint}.")
-            appendLine("Langkah: ${f.steps.joinToString(" ").take(140)}")
-            appendLine("Syarat: ${f.prerequisites.take(110)}")
-            appendLine("Batasan: ${f.boundaries.take(120)}")
+            appendLine("${f.id} | ${f.name} [${f.availability.label}]")
+            appendLine("Rute: ${f.location} > ${f.entryPoint}.")
+            appendLine("Cara: ${f.steps.joinToString(" ").take(100)} Syarat: ${f.prerequisites.take(75)} Batas: ${f.boundaries.take(90)}")
         }
         append("AI tidak membuka layar, mengubah pengaturan, memberi izin, menjalankan scan, mengirim data, atau mencabut akses.")
-    }.take(5800)
+    }.take(3800)
 }
