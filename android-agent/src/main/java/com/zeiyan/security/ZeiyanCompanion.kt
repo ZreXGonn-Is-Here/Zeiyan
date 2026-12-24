@@ -12,6 +12,8 @@ class ZeiyanCompanion {
             return "Tulis pertanyaan tentang keamanan perangkat atau hasil pemeriksaan."
         }
 
+        FeatureIntelligenceEngine.answerNavigation(q)?.let { return it }
+
 
         if (q.contains("rekomendasi") || q.contains("tindak lanjut") || q.contains("rencana server") || q.contains("analisis server")) {
             return analystPlanSummary?.takeIf { it.isNotBlank() }?.let {
