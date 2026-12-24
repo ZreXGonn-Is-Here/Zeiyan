@@ -8,11 +8,15 @@ import android.graphics.Color
 import android.graphics.Typeface
 import android.graphics.drawable.GradientDrawable
 import android.os.Bundle
+import android.view.Gravity
+import android.view.View
 import android.view.ViewGroup
+import android.view.WindowManager
 import android.view.inputmethod.EditorInfo
 import android.widget.Button
 import android.widget.CheckBox
 import android.widget.EditText
+import android.widget.FrameLayout
 import android.widget.LinearLayout
 import android.widget.ScrollView
 import android.widget.TextView
@@ -31,6 +35,9 @@ class MainActivity : Activity() {
     private var uploadingReport = false
     private var reportUploadStatus: String? = null
     private var analystPlanSummary: String? = null
+    private var assistantOpen = false
+    private var assistantMessagesContainer: LinearLayout? = null
+    private var assistantChatScroll: ScrollView? = null
 
     private val background = Color.rgb(10, 17, 26)
     private val surface = Color.rgb(18, 30, 42)
@@ -45,6 +52,7 @@ class MainActivity : Activity() {
         super.onCreate(savedInstanceState)
         window.statusBarColor = background
         window.navigationBarColor = background
+        window.setSoftInputMode(WindowManager.LayoutParams.SOFT_INPUT_ADJUST_RESIZE)
         render()
     }
 
@@ -238,7 +246,6 @@ class MainActivity : Activity() {
             page.addView(waiting, matchWrapWithTop(14))
         }
 
-        addCompanion(page)
         page.addView(space(12))
         page.addView(
             label(
@@ -250,7 +257,48 @@ class MainActivity : Activity() {
         )
 
         scroll.addView(page)
-        setContentView(scroll)
+
+        val root = FrameLayout(this)
+        root.addView(
+            scroll,
+            FrameLayout.LayoutParams(
+                ViewGroup.LayoutParams.MATCH_PARENT,
+                ViewGroup.LayoutParams.MATCH_PARENT
+            )
+        )
+
+        val assistantPanel = createAssistantPanel()
+        val panelWidth = minOf(dp(360), resources.displayMetrics.widthPixels - dp(32))
+        val panelParams = FrameLayout.LayoutParams(panelWidth, dp(430), Gravity.END or Gravity.BOTTOM).apply {
+            rightMargin = dp(16)
+            bottomMargin = dp(88)
+        }
+        root.addView(assistantPanel, panelParams)
+        assistantPanel.visibility = if (assistantOpen) View.VISIBLE else View.GONE
+
+        val assistantButton = Button(this).apply {
+            text = "AI"
+            isAllCaps = false
+            textSize = 17f
+            setTypeface(typeface, Typeface.BOLD)
+            setTextColor(Color.rgb(7, 24, 28))
+            background = rounded(accent, 32)
+            elevation = dp(8).toFloat()
+            contentDescription = "Buka asisten ZEIYAN"
+            setOnClickListener {
+                assistantOpen = !assistantOpen
+                assistantPanel.visibility = if (assistantOpen) View.VISIBLE else View.GONE
+                if (assistantOpen) refreshAssistantMessages()
+            }
+        }
+        root.addView(
+            assistantButton,
+            FrameLayout.LayoutParams(dp(60), dp(60), Gravity.END or Gravity.BOTTOM).apply {
+                rightMargin = dp(16)
+                bottomMargin = dp(16)
+            }
+        )
+        setContentView(root)
     }
 
 
@@ -536,39 +584,156 @@ class MainActivity : Activity() {
         page.addView(uploadCard, matchWrapWithTop(12))
     }
 
-    private fun addCompanion(page: LinearLayout) {
-        page.addView(space(18))
-        val chatCard = card()
-        chatCard.addView(label("ZEIYAN COMPANION", 16f, accent, true))
-        chatCard.addView(space(4))
-        chatCard.addView(label("OFFLINE PREVIEW • PENJELAS HASIL LOKAL", 10f, mutedText, true))
-        chatCard.addView(space(8))
-        chatCard.addView(
+    private fun createAssistantPanel(): LinearLayout {
+        val panel = card().apply {
+            elevation = dp(14).toFloat()
+        }
+
+        val header = LinearLayout(this).apply {
+            orientation = LinearLayout.HORIZONTAL
+            gravity = Gravity.CENTER_VERTICAL
+        }
+        val heading = LinearLayout(this).apply {
+            orientation = LinearLayout.VERTICAL
+        }
+        heading.addView(label("ZEIYAN ASSISTANT", 14f, accent, true))
+        heading.addView(space(3))
+        heading.addView(label("MODE LOKAL • AI ONLINE BELUM AKTIF", 9f, mutedText, true))
+        header.addView(
+            heading,
+            LinearLayout.LayoutParams(0, ViewGroup.LayoutParams.WRAP_CONTENT, 1f)
+        )
+
+        val closeButton = actionButton("TUTUP", surfaceAlt, primaryText).apply {
+            textSize = 10f
+            minHeight = dp(40)
+            setOnClickListener {
+                assistantOpen = false
+                panel.visibility = View.GONE
+            }
+        }
+        header.addView(
+            closeButton,
+            LinearLayout.LayoutParams(ViewGroup.LayoutParams.WRAP_CONTENT, dp(42))
+        )
+        panel.addView(header, matchWrap())
+        panel.addView(space(7))
+        panel.addView(
             label(
-                "Tanyakan tentang security patch, ADB, kunci layar, izin aplikasi, atau hasil pemeriksaan. Chat ini masih memakai jawaban lokal; koneksi AI online belum diaktifkan.",
-                12f,
+                "Jawaban memakai hasil pemindaian yang tersedia di perangkat. Belum ada model AI generatif yang terhubung.",
+                11f,
                 mutedText
+            ),
+            matchWrap()
+        )
+
+        val transcriptScroll = ScrollView(this).apply {
+            isFillViewport = true
+            clipToPadding = false
+            background = rounded(surfaceAlt, 12)
+            setPadding(dp(7), dp(7), dp(7), dp(7))
+        }
+        val transcript = LinearLayout(this).apply {
+            orientation = LinearLayout.VERTICAL
+            setPadding(dp(3), dp(3), dp(3), dp(3))
+        }
+        transcriptScroll.addView(
+            transcript,
+            ScrollView.LayoutParams(
+                ViewGroup.LayoutParams.MATCH_PARENT,
+                ViewGroup.LayoutParams.WRAP_CONTENT
             )
         )
-        chatCard.addView(space(12))
+        assistantMessagesContainer = transcript
+        assistantChatScroll = transcriptScroll
+        panel.addView(
+            transcriptScroll,
+            LinearLayout.LayoutParams(
+                ViewGroup.LayoutParams.MATCH_PARENT,
+                0,
+                1f
+            ).apply {
+                topMargin = dp(9)
+                bottomMargin = dp(9)
+            }
+        )
+
+        val composer = LinearLayout(this).apply {
+            orientation = LinearLayout.HORIZONTAL
+            gravity = Gravity.CENTER_VERTICAL
+        }
+        val input = EditText(this).apply {
+            hint = "Tanya kondisi perangkat..."
+            setHintTextColor(mutedText)
+            setTextColor(primaryText)
+            textSize = 13f
+            minLines = 1
+            maxLines = 2
+            imeOptions = EditorInfo.IME_ACTION_SEND
+            setSingleLine(false)
+            setPadding(dp(11), dp(8), dp(11), dp(8))
+            background = rounded(surfaceAlt, 11)
+        }
+        composer.addView(
+            input,
+            LinearLayout.LayoutParams(0, dp(48), 1f).apply {
+                marginEnd = dp(7)
+            }
+        )
+
+        val sendButton = actionButton("KIRIM", accent, Color.rgb(7, 24, 28)).apply {
+            minHeight = dp(48)
+            textSize = 11f
+        }
+        val sendQuestion = {
+            val question = input.text?.toString()?.trim().orEmpty()
+            if (question.isNotEmpty()) {
+                chatLines += ChatLine(true, question)
+                chatLines += ChatLine(false, companion.reply(question, report))
+                input.setText("")
+                refreshAssistantMessages()
+            }
+        }
+        sendButton.setOnClickListener { sendQuestion() }
+        input.setOnEditorActionListener { _, actionId, _ ->
+            if (actionId == EditorInfo.IME_ACTION_SEND) {
+                sendButton.performClick()
+                true
+            } else {
+                false
+            }
+        }
+        composer.addView(
+            sendButton,
+            LinearLayout.LayoutParams(ViewGroup.LayoutParams.WRAP_CONTENT, dp(48))
+        )
+        panel.addView(composer, matchWrap())
+        refreshAssistantMessages()
+        return panel
+    }
+
+    private fun refreshAssistantMessages() {
+        val container = assistantMessagesContainer ?: return
+        container.removeAllViews()
 
         if (chatLines.isEmpty()) {
-            chatCard.addView(
+            container.addView(
                 label(
-                    "Contoh: Apa arti security patch? Apakah ADB berbahaya? Apakah hasil ini membuktikan HP bebas virus?",
-                    13f,
+                    "Halo! Tanyakan arti temuan, security patch, ADB, izin aplikasi, atau batas pemeriksaan ZEIYAN.",
+                    12f,
                     primaryText
-                )
+                ),
+                matchWrap()
             )
         } else {
-            for (line in chatLines.takeLast(8)) {
+            chatLines.takeLast(20).forEach { line ->
                 val bubble = LinearLayout(this).apply {
                     orientation = LinearLayout.VERTICAL
                     background = rounded(
-                        if (line.fromUser) Color.rgb(25, 63, 64) else surfaceAlt,
-                        14
+                        if (line.fromUser) Color.rgb(25, 63, 64) else surface,
+                        12
                     )
-                    setPadding(dp(12), dp(10), dp(12), dp(10))
+                    setPadding(dp(10), dp(8), dp(10), dp(8))
                 }
                 bubble.addView(
                     label(
@@ -578,46 +743,19 @@ class MainActivity : Activity() {
                         true
                     )
                 )
-                bubble.addView(space(4))
-                bubble.addView(label(line.message, 13f, primaryText))
-                val params = matchWrapWithTop(7)
-                params.width = ViewGroup.LayoutParams.MATCH_PARENT
-                chatCard.addView(bubble, params)
+                bubble.addView(space(3))
+                bubble.addView(label(line.message, 12f, primaryText))
+                bubble.maxWidth = dp(300)
+                container.addView(
+                    bubble,
+                    matchWrapWithTop(6).apply { width = ViewGroup.LayoutParams.MATCH_PARENT }
+                )
             }
         }
 
-        chatCard.addView(space(10))
-        val input = EditText(this).apply {
-            hint = "Tulis pertanyaan..."
-            setHintTextColor(mutedText)
-            setTextColor(primaryText)
-            textSize = 14f
-            minLines = 1
-            maxLines = 3
-            imeOptions = EditorInfo.IME_ACTION_SEND
-            setPadding(dp(12), dp(10), dp(12), dp(10))
-            background = rounded(surfaceAlt, 12)
+        assistantChatScroll?.post {
+            assistantChatScroll?.fullScroll(View.FOCUS_DOWN)
         }
-        chatCard.addView(input, matchWrap())
-        val send = actionButton("KIRIM", accent, Color.rgb(7, 24, 28))
-        send.setOnClickListener {
-            val question = input.text?.toString()?.trim().orEmpty()
-            if (question.isNotEmpty()) {
-                chatLines += ChatLine(true, question)
-                chatLines += ChatLine(false, companion.reply(question, report))
-                render()
-            }
-        }
-        input.setOnEditorActionListener { _, actionId, _ ->
-            if (actionId == EditorInfo.IME_ACTION_SEND) {
-                send.performClick()
-                true
-            } else {
-                false
-            }
-        }
-        chatCard.addView(send, matchWrapWithTop(8))
-        page.addView(chatCard, matchWrap())
     }
 
     private fun runScan() {
