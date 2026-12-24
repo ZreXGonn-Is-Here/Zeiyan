@@ -83,7 +83,37 @@ object BackendSession {
     }
 }
 
+data class ZeiyanChatTurn(val role: String, val content: String)
+
 object ZeiyanBackendApi {
+    fun health(context: Context): JSONObject {
+        val baseUrl = normalizeBaseUrl(BackendSession.baseUrl(context))
+        return getJson(baseUrl, "/health")
+    }
+
+    fun chat(context: Context, messages: List<ZeiyanChatTurn>, securityContext: String): JSONObject {
+        require(messages.isNotEmpty() && messages.size <= 12) { "Riwayat chat tidak valid." }
+        val token = BackendSession.token(context) ?: error("Perangkat belum terdaftar ke server.")
+        val baseUrl = normalizeBaseUrl(BackendSession.baseUrl(context))
+        val history = org.json.JSONArray()
+        messages.forEach { turn ->
+            require(turn.role == "user" || turn.role == "assistant") { "Peran chat tidak valid." }
+            require(turn.content.isNotBlank() && turn.content.length <= 2000) { "Pesan chat tidak valid." }
+            history.put(
+                JSONObject()
+                    .put("role", turn.role)
+                    .put("content", turn.content)
+            )
+        }
+        val payload = JSONObject()
+            .put("consent", true)
+            .put("privacyNoticeVersion", "2")
+            .put("messages", history)
+        if (securityContext.isNotBlank()) {
+            payload.put("context", securityContext.take(8000))
+        }
+        return postJson(baseUrl, "/v1/chat", payload, token)
+    }
     fun normalizeBaseUrl(raw: String): String {
         val candidate = raw.trim().trimEnd('/')
         require(candidate.isNotEmpty()) { "Masukkan alamat server." }
@@ -186,6 +216,37 @@ object ZeiyanBackendApi {
         val baseUrl = normalizeBaseUrl(BackendSession.baseUrl(context))
         postJson(baseUrl, "/v1/device/revoke", JSONObject(), token)
         BackendSession.clear(context)
+    }
+
+    private fun getJson(baseUrl: String, path: String): JSONObject {
+        val connection = (URL(baseUrl + path).openConnection() as HttpURLConnection).apply {
+            requestMethod = "GET"
+            connectTimeout = 8_000
+            readTimeout = 8_000
+            setRequestProperty("Accept", "application/json")
+        }
+        try {
+            val status = connection.responseCode
+            val stream = if (status in 200..299) connection.inputStream else connection.errorStream
+            val responseText = stream?.use { input ->
+                val buffer = ByteArrayOutputStream()
+                val chunk = ByteArray(2048)
+                while (true) {
+                    val count = input.read(chunk)
+                    if (count < 0) break
+                    if (buffer.size() + count > 64 * 1024) error("Respons status server terlalu besar.")
+                    buffer.write(chunk, 0, count)
+                }
+                buffer.toString("UTF-8")
+            }.orEmpty()
+            val json = runCatching { JSONObject(responseText) }.getOrElse { JSONObject() }
+            if (status !in 200..299) {
+                throw IllegalStateException("Pemeriksaan status server gagal (HTTP $status).")
+            }
+            return json
+        } finally {
+            connection.disconnect()
+        }
     }
 
     private fun postJson(
