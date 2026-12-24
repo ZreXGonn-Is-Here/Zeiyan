@@ -158,7 +158,7 @@ class FileInspectorActivity : Activity() {
         val appInfo = info.applicationInfo
         val packageName = info.packageName ?: "Tidak tersedia"
         val version = if (Build.VERSION.SDK_INT >= 28) info.longVersionCode.toString()
-            else @Suppress("DEPRECATION") info.versionCode.toString()
+            else info.versionCode.toString()
         val requested = info.requestedPermissions.orEmpty().distinct()
         val dangerous = requested.filter { permission ->
             runCatching {
