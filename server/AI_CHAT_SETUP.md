@@ -15,7 +15,9 @@ Set these environment variables on the server (never in Android source, GitHub f
 
 Copy the relevant entries from `.env.example` into the server's private `.env`. Do not commit `.env`. Do not paste keys into chat, source files, screenshots, issue reports, or mobile settings. For a minor project contributor, provider billing and account administration should be handled by an authorized adult/server owner.
 
-Restart the server after changing environment variables. `GET /health` reports only whether a provider is configured; it never reveals credentials.
+Restart the server after changing environment variables. `GET /health` reports only whether a provider is configured; it never reveals credentials. A configured flag does not test the provider key or model; the first chat request performs that check.
+
+For a remote phone-to-server connection, use a public HTTPS endpoint behind a maintained reverse proxy and firewall. Do not expose the raw Node port directly to the internet. The default `HOST=127.0.0.1` is appropriate for local development; configure the host and deployment networking deliberately when using a remote server. HTTP is allowed only for local loopback development by the Android client.
 
 ## Chat privacy and behavior
 
