@@ -37,6 +37,9 @@ class FileInspectorActivity : Activity() {
     private val mainText = Color.rgb(234, 241, 247)
     private val muted = Color.rgb(148, 168, 185)
     private lateinit var resultText: TextView
+    private lateinit var sendResultButton: Button
+    @Volatile private var lastApkAssessment: ThreatAssessment? = null
+    @Volatile private var lastApkPackageName: String? = null
 
     override fun onCreate(savedInstanceState: Bundle?) {
         super.onCreate(savedInstanceState)
@@ -73,6 +76,28 @@ class FileInspectorActivity : Activity() {
             addView(resultText, match())
         }
         page.addView(resultCard, matchTop(16))
+        sendResultButton = Button(this).apply {
+            text = "KIRIM HASIL KE DASHBOARD"
+            isAllCaps = false
+            setTextColor(Color.rgb(7, 24, 28))
+            backgroundTintList = android.content.res.ColorStateList.valueOf(accent)
+            visibility = ViewGroup.GONE
+            setOnClickListener {
+                val assessment = lastApkAssessment ?: return@setOnClickListener
+                val result = Intent().apply {
+                    putExtra(EXTRA_APK_PACKAGE, lastApkPackageName ?: "Tidak diketahui")
+                    putExtra(EXTRA_APK_SCORE, assessment.score)
+                    putExtra(EXTRA_APK_RISK_BAND, assessment.riskBand)
+                    putExtra(EXTRA_APK_EVIDENCE, assessment.evidenceStrength)
+                    putStringArrayListExtra(EXTRA_APK_SIGNALS, ArrayList(assessment.matchedSignals))
+                    putStringArrayListExtra(EXTRA_APK_PATTERNS, ArrayList(assessment.correlatedPatterns))
+                    putExtra(EXTRA_APK_COVERAGE, assessment.coverageNote)
+                }
+                setResult(Activity.RESULT_OK, result)
+                finish()
+            }
+        }
+        page.addView(sendResultButton, matchTop(10))
         setContentView(ScrollView(this).apply { addView(page) })
     }
 
@@ -89,6 +114,9 @@ class FileInspectorActivity : Activity() {
         super.onActivityResult(requestCode, resultCode, data)
         if (requestCode != REQUEST_FILE || resultCode != RESULT_OK) return
         val uri = data?.data ?: return
+        lastApkAssessment = null
+        lastApkPackageName = null
+        sendResultButton.visibility = ViewGroup.GONE
         resultText.text = "Memeriksa file yang dipilih..."
         Thread {
             val result = runCatching { inspect(uri) }
@@ -96,11 +124,15 @@ class FileInspectorActivity : Activity() {
                 resultText.text = result.getOrElse {
                     "Pemeriksaan tidak selesai. ${it.message ?: "File tidak dapat dibaca."}"
                 }
+                sendResultButton.visibility =
+                    if (result.isSuccess && lastApkAssessment != null) ViewGroup.VISIBLE else ViewGroup.GONE
             }
         }.start()
     }
 
     private fun inspect(uri: Uri): String {
+        lastApkAssessment = null
+        lastApkPackageName = null
         val name = queryName(uri) ?: "Nama file tidak tersedia"
         val isApk = name.lowercase().endsWith(".apk")
         val digest = MessageDigest.getInstance("SHA-256")
@@ -210,6 +242,8 @@ class FileInspectorActivity : Activity() {
             dexFilesScanned = triage.scannedEntries,
             dexScanError = triage.error
         )
+        lastApkAssessment = assessment
+        lastApkPackageName = packageName
         val notes = mutableListOf<String>()
         if (debuggable) notes += "Build APK mengaktifkan debuggable; lazim pada build pengembangan."
         if (dangerous.isNotEmpty()) notes += "APK meminta ${dangerous.size} izin kategori dangerous. Periksa kesesuaiannya dengan fungsi aplikasi."
@@ -357,5 +391,14 @@ class FileInspectorActivity : Activity() {
     private fun matchTop(top: Int) = match().apply { topMargin = dp(top) }
     private fun rounded(color: Int, radius: Int) = GradientDrawable().apply { setColor(color); cornerRadius = dp(radius).toFloat() }
 
-    companion object { private const val REQUEST_FILE = 4102 }
+    companion object {
+        private const val REQUEST_FILE = 4102
+        const val EXTRA_APK_PACKAGE = "zeiyan.apk.package"
+        const val EXTRA_APK_SCORE = "zeiyan.apk.score"
+        const val EXTRA_APK_RISK_BAND = "zeiyan.apk.risk_band"
+        const val EXTRA_APK_EVIDENCE = "zeiyan.apk.evidence"
+        const val EXTRA_APK_SIGNALS = "zeiyan.apk.signals"
+        const val EXTRA_APK_PATTERNS = "zeiyan.apk.patterns"
+        const val EXTRA_APK_COVERAGE = "zeiyan.apk.coverage"
+    }
 }
