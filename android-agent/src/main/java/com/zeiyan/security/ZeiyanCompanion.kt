@@ -56,14 +56,14 @@ class ZeiyanCompanion {
             val patterns = if (apk.correlatedPatterns.isEmpty()) {
                 "Belum ada pola gabungan yang cocok dengan aturan saat ini."
             } else {
-                apk.correlatedPatterns.take(4).joinToString("\\n• ", prefix = "• ")
+                apk.correlatedPatterns.take(4).joinToString("\n• ", prefix = "• ")
             }
             val signals = if (apk.matchedSignals.isEmpty()) {
                 "Tidak ada indikator dari daftar aturan yang cocok."
             } else {
-                apk.matchedSignals.take(4).joinToString("\\n• ", prefix = "• ")
+                apk.matchedSignals.take(4).joinToString("\n• ", prefix = "• ")
             }
-            return "Hasil APK: ${apk.packageName}\\nSkor prioritas tinjauan: ${apk.score}/100 (${apk.riskBand})\\nKekuatan bukti: ${apk.evidenceStrength}\\n\\nPola berkorelasi:\\n$patterns\\n\\nIndikator pendukung:\\n$signals\\n\\nCakupan: ${apk.coverageNote}\\n\\nSkor ini bukan probabilitas malware atau vonis. String statis dapat tidak aktif atau digunakan aplikasi sah; pemeriksaan ini tidak membuktikan perilaku runtime."
+            return "Hasil APK: ${apk.packageName}\nSkor prioritas tinjauan: ${apk.score}/100 (${apk.riskBand})\nKekuatan bukti: ${apk.evidenceStrength}\n\nPola berkorelasi:\n$patterns\n\nIndikator pendukung:\n$signals\n\nCakupan: ${apk.coverageNote}\n\nSkor ini bukan probabilitas malware atau vonis. String statis dapat tidak aktif atau digunakan aplikasi sah; pemeriksaan ini tidak membuktikan perilaku runtime."
         }
 
         if (q.contains("aplikasi") || q.contains("app") || q.contains("inventaris")) {
