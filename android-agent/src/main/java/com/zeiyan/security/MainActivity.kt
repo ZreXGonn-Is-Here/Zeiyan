@@ -131,42 +131,66 @@ class MainActivity : Activity() {
         permissionCard.addView(label("PUSAT PERIZINAN & AKSES", 12f, accent, true))
         permissionCard.addView(space(7))
         permissionCard.addView(label(
-            "Kelola akses ZEIYAN dari satu tempat. Android tetap menampilkan dialog atau halaman sistem untuk akses khusus.",
+            "Ringkasan ini menunjukkan akses yang benar-benar dipakai ZEIYAN. Tidak perlu mengaktifkan izin tambahan yang belum dibutuhkan.",
             13f, primaryText
         ))
+        permissionCard.addView(space(10))
+
+        val internetGranted = checkSelfPermission(android.Manifest.permission.INTERNET) ==
+            android.content.pm.PackageManager.PERMISSION_GRANTED
+        permissionCard.addView(label("1. KONEKSI INTERNET", 12f, primaryText, true))
+        permissionCard.addView(label(
+            (if (internetGranted) "● TERSEDIA" else "● TIDAK TERSEDIA") +
+                " • Izin normal dari manifest; dipakai saat fitur server digunakan. Tidak ada dialog izin runtime.",
+            11f, if (internetGranted) accent else warning
+        ))
         permissionCard.addView(space(9))
-        permissionCard.addView(label("INTERNET • AKSES NORMAL", 12f, primaryText, true))
+
+        val packageVisibility = checkSelfPermission("android.permission.QUERY_ALL_PACKAGES") ==
+            android.content.pm.PackageManager.PERMISSION_GRANTED
+        permissionCard.addView(label("2. INVENTARIS APLIKASI", 12f, primaryText, true))
         permissionCard.addView(label(
-            "Dipakai hanya saat fitur server digunakan. Tidak memerlukan persetujuan runtime terpisah.",
+            (if (packageVisibility) "● DEKLARASI TERSEDIA" else "● TIDAK TERSEDIA") +
+                " • Dipakai untuk metadata aplikasi lokal. Ini bukan tombol izin biasa yang dapat dinyalakan pengguna; distribusi Google Play tetap harus memenuhi kebijakan visibilitas paket.",
+            11f, if (packageVisibility) accent else warning
+        ))
+        permissionCard.addView(space(9))
+
+        permissionCard.addView(label("3. FILE / APK", 12f, primaryText, true))
+        permissionCard.addView(label(
+            "● PILIH MANUAL • Akses hanya ke file yang kamu pilih melalui pemilih file Android. ZEIYAN tidak meminta akses seluruh penyimpanan.",
+            11f, accent
+        ))
+        permissionCard.addView(space(9))
+
+        permissionCard.addView(label("4. PENGIRIMAN LAPORAN", 12f, primaryText, true))
+        permissionCard.addView(label(
+            "● PERSETUJUAN PER LAPORAN • Tidak ada unggahan otomatis. Persetujuan dicentang pada kartu analisis server setiap kali laporan akan dikirim.",
+            11f, accent
+        ))
+        permissionCard.addView(space(9))
+
+        permissionCard.addView(label("5. AKSES KHUSUS ANDROID", 12f, primaryText, true))
+        permissionCard.addView(label(
+            "BELUM DIMINTA • Usage Access, Accessibility, VPN, lokasi, kamera, mikrofon, dan kontak belum diminta oleh versi ini. Jangan aktifkan akses tersebut untuk ZEIYAN saat belum ada fitur yang memerlukannya.",
             11f, mutedText
         ))
-        permissionCard.addView(space(7))
-        permissionCard.addView(label("INVENTAR APLIKASI • AKSES KHUSUS", 12f, primaryText, true))
-        permissionCard.addView(label(
-            "ZEIYAN mendeklarasikan visibilitas paket untuk inventaris keamanan lokal. Android tidak menampilkan tombol izin runtime untuk akses ini; distribusi melalui Google Play tetap tunduk pada kebijakan izin paket.",
-            11f, mutedText
-        ))
-        permissionCard.addView(space(7))
-        permissionCard.addView(label("FILE / APK • PILIH MANUAL", 12f, primaryText, true))
-        permissionCard.addView(label(
-            "File hanya dapat dibaca setelah kamu memilihnya melalui pemilih file Android. Tidak perlu memberi akses seluruh penyimpanan.",
-            11f, mutedText
-        ))
-        permissionCard.addView(space(7))
-        permissionCard.addView(label("KIRIM LAPORAN • PERSETUJUAN TERPISAH", 12f, primaryText, true))
-        permissionCard.addView(label(
-            "Laporan tidak dikirim otomatis. Kamu harus mencentang persetujuan pada bagian analisis server.",
-            11f, mutedText
-        ))
-        val managePermissions = actionButton("KELOLA IZIN DI PENGATURAN ANDROID", surfaceAlt, primaryText)
-        managePermissions.setOnClickListener {
+        permissionCard.addView(space(9))
+
+        val appSettingsButton = actionButton("BUKA INFO & IZIN APLIKASI", surfaceAlt, primaryText)
+        appSettingsButton.setOnClickListener {
             val settingsIntent = Intent(
                 android.provider.Settings.ACTION_APPLICATION_DETAILS_SETTINGS,
                 Uri.parse("package:" + packageName)
             )
             startActivity(settingsIntent)
         }
-        permissionCard.addView(managePermissions, matchWrapWithTop(10))
+        permissionCard.addView(appSettingsButton, matchWrap())
+        val serverAccessButton = actionButton("KELOLA PENDAFTARAN SERVER", surfaceAlt, primaryText)
+        serverAccessButton.setOnClickListener {
+            startActivity(Intent(this, ServerSettingsActivity::class.java))
+        }
+        permissionCard.addView(serverAccessButton, matchWrapWithTop(7))
         page.addView(permissionCard, matchWrapWithTop(12))
 
         val codeButton = actionButton(
