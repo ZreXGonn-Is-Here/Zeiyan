@@ -236,7 +236,56 @@ class FileInspectorActivity : Activity() {
         val maxEntries = 300
         val maxEntryBytes = 8L * 1024L * 1024L
         val maxTotalBytes = 24L * 1024L * 1024L
-        val urlPattern = Regex("""https?://[A-Za-z0-9._~:/?#\\[\\]@!    private fun queryName(uri: Uri): String? {'()*+,;=%-]{1,180}""", RegexOption.IGNORE_CASE)
+        val urlPattern = Regex("""https?://[A-Za-z0-9._~:/?#\[\]@!$&'()*+,;=%-]{1,180}""", RegexOption.IGNORE_CASE)
+
+        runCatching {
+            ZipFile(apk).use { zip ->
+                val entries = zip.entries()
+                while (entries.hasMoreElements() && scannedEntries < maxEntries && scannedBytes < maxTotalBytes) {
+                    val entry = entries.nextElement()
+                    if (entry.isDirectory || !entry.name.matches(Regex("""classes(\d+)?\.dex"""))) continue
+                    if (entry.size > maxEntryBytes || entry.size < 0) continue
+                    scannedEntries++
+                    val remaining = (maxTotalBytes - scannedBytes).coerceAtMost(maxEntryBytes).toInt()
+                    val bytes = zip.getInputStream(entry).use { input ->
+                        val out = java.io.ByteArrayOutputStream()
+                        val buffer = ByteArray(8192)
+                        var countTotal = 0
+                        while (countTotal < remaining) {
+                            val count = input.read(buffer, 0, minOf(buffer.size, remaining - countTotal))
+                            if (count < 0) break
+                            out.write(buffer, 0, count)
+                            countTotal += count
+                        }
+                        out.toByteArray()
+                    }
+                    scannedBytes += bytes.size
+                    val dexText = bytes.toString(Charsets.ISO_8859_1).lowercase()
+                    for ((group, indicators) in groups) {
+                        val matches = indicators.filter { dexText.contains(it) }
+                        if (matches.isNotEmpty()) found[group] = (found[group].orEmpty() + matches).distinct()
+                    }
+                    urlPattern.findAll(bytes.toString(Charsets.ISO_8859_1)).take(12).forEach { urls += it.value.take(180) }
+                }
+            }
+        }.onFailure {
+            return "DEX tidak dapat diperiksa secara terbatas: " + (it.message ?: "arsip tidak terbaca") + "."
+        }
+
+        return buildString {
+            append("DEX dipindai: " + scannedEntries + " file; data dibaca: " + scannedBytes + " byte. Batas: 300 entry / 24 MiB.\n")
+            if (found.isEmpty()) append("Tidak ditemukan string indikator dari daftar triage ini. Ini bukan bukti tidak ada teknik penghindaran.")
+            else for ((group, matches) in found) append("• " + group + ": " + matches.joinToString(", ") + "\n")
+            if (urls.isNotEmpty()) {
+                append("URL literal yang ditemukan (maks. 12):\n")
+                append(urls.joinToString("\n"))
+                append("\nCatatan: URL dapat berupa endpoint sah, dokumentasi, atau string tidak aktif; perlu pemeriksaan reputasi dan konteks.")
+            }
+            append("\nInterpretasi: indikator hanya petunjuk statis. Aplikasi sah juga dapat memakai pemuatan dinamis, WebView, Accessibility, atau pemeriksaan lingkungan.")
+        }
+    }
+
+    private fun queryName(uri: Uri): String? {'()*+,;=%-]{1,180}""", RegexOption.IGNORE_CASE)
 
         runCatching {
             ZipFile(apk).use { zip ->
