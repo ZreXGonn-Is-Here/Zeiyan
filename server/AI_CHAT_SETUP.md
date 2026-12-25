@@ -52,6 +52,19 @@ A free tier, if available to the project and model, has usage limits and may cha
 
 For a remote phone-to-server connection, use a public HTTPS endpoint behind a maintained reverse proxy and firewall. Do not expose the raw Node port directly to the internet. The default `HOST=127.0.0.1` is appropriate for local development; configure host and deployment networking deliberately when using a remote server. HTTP is allowed only for local loopback development by the Android client.
 
+## Device access without manual enrollment
+
+The Android app uses an expiring Guest session for optional server features. A normal user does not need an administrator-issued enrollment code, a device name, or a Google account.
+
+- The app creates a Guest session only when the user explicitly enables an online feature or chooses to connect in Server Settings.
+- `POST /v1/guest` issues a random 256-bit bearer token. The server stores only its SHA-256 digest; the raw token is returned once and kept encrypted by Android Keystore.
+- Guest sessions expire after 30 days. The Android client can automatically create a replacement if a session expires or is revoked.
+- Guest-session creation is rate-limited to 8 requests per IP per hour and capped at 10,000 active Guest sessions per server instance. Chat requests also have a per-IP limit in addition to the per-session limit.
+- The older administrator-issued `/v1/enroll` flow remains available for managed deployments, but it is not required by the normal Android user flow.
+- Local scanning and the local Companion do not depend on a Guest session or a reachable server.
+
+The current file-backed store and in-memory rate limits are intended for a single-instance prototype. Before public deployment, use shared persistent storage, coordinated rate limiting, HTTPS behind a maintained reverse proxy, operational monitoring, and abuse controls suitable for the expected traffic. Do not expose the prototype Node port directly to the internet.
+
 ## Chat privacy and behavior
 
 - The user must explicitly enable the online-chat consent checkbox in the app.
@@ -60,5 +73,5 @@ For a remote phone-to-server connection, use a public HTTPS endpoint behind a ma
 - ZEIYAN does not persist chat transcripts. Provider-side handling follows the selected provider's terms and data controls; do not assume identical retention or training policies across providers.
 - When failover is enabled, the same minimized chat request may be sent to an alternate configured provider after a failure. The Android privacy notice version 3 discloses this possibility; older consent versions are not accepted in failover mode.
 - The device bearer token stays in Android Keystore and is sent only in the HTTPS Authorization header. It is not forwarded to an AI provider.
-- Without consent, device enrollment, network access, or a working cloud provider, the app falls back to its clearly labeled local rule-based Companion.
+- Without online consent, network access, or a working cloud provider, the app falls back to its clearly labeled local rule-based Companion. The online session is created automatically after consent and is not a prerequisite for local features.
 - AI answers are advisory. They cannot declare a device clean or infected based only on a heuristic score.
