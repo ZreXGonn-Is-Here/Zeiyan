@@ -74,7 +74,7 @@ class SourceCodeAnalyzerActivity : Activity() {
                 muted
             )
         )
-        val settingsButton = button("PENGATURAN SERVER", surface, primary)
+        val settingsButton = button("KONEKSI ONLINE", surface, primary)
         settingsButton.setOnClickListener {
             startActivity(Intent(this, ServerSettingsActivity::class.java))
         }
