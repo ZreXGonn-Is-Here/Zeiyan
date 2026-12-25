@@ -139,6 +139,7 @@ class ServerSettingsActivity : Activity() {
         statusText.text = "MENGHUBUNGKAN • MEMBUAT SESI GUEST..."
         executor.execute {
             val result = runCatching {
+                runOnUiThread { statusText.text = "MEMBUAT SESI GUEST..." }
                 try {
                     ZeiyanBackendApi.ensureGuestSession(this)
                 } catch (error: Exception) {
@@ -147,6 +148,7 @@ class ServerSettingsActivity : Activity() {
                         error
                     )
                 }
+                runOnUiThread { statusText.text = "SESI GUEST SIAP • MEMERIKSA SERVER..." }
                 try {
                     ZeiyanBackendApi.health(this)
                 } catch (error: Exception) {
@@ -165,9 +167,9 @@ class ServerSettingsActivity : Activity() {
                         "BELUM TERHUBUNG • " + (result.exceptionOrNull()?.message ?: "Server tidak dapat dijangkau.") +
                             "\nPemindaian lokal tetap tersedia."
                     health?.optBoolean("aiEnabled", false) == true ->
-                        "TERHUBUNG • SESI GUEST AKTIF\\nAI online terkonfigurasi di server. Persetujuan tetap diminta saat chat dikirim."
+                        "TERHUBUNG • SESI GUEST AKTIF\nAI online terkonfigurasi di server. Persetujuan tetap diminta saat chat dikirim."
                     else ->
-                        "TERHUBUNG • SESI GUEST AKTIF\\nProvider AI online belum dikonfigurasi. Pemindaian dan asisten lokal tetap tersedia."
+                        "TERHUBUNG • SESI GUEST AKTIF\nProvider AI online belum dikonfigurasi. Pemindaian dan asisten lokal tetap tersedia."
                 }
                 renderStatus()
             }
