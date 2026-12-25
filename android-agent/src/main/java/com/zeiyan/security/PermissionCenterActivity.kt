@@ -7,6 +7,8 @@ import android.graphics.Typeface
 import android.graphics.drawable.GradientDrawable
 import android.net.Uri
 import android.os.Bundle
+import android.os.Build
+import android.os.Environment
 import android.provider.DocumentsContract
 import android.provider.Settings
 import android.view.ViewGroup
@@ -14,6 +16,9 @@ import android.widget.Button
 import android.widget.LinearLayout
 import android.widget.ScrollView
 import android.widget.TextView
+import java.io.File
+import java.io.FileInputStream
+import java.nio.file.Files
 import java.security.MessageDigest
 import java.util.ArrayDeque
 import java.util.concurrent.Executors
@@ -39,6 +44,8 @@ class PermissionCenterActivity : Activity() {
     private lateinit var scanButton: Button
     private lateinit var revokeButton: Button
     private lateinit var resultText: TextView
+    private lateinit var allFilesStatus: TextView
+    private lateinit var allFilesScanButton: Button
     private var selectedTreeUri: Uri? = null
     private var scanning = false
 
@@ -49,11 +56,13 @@ class PermissionCenterActivity : Activity() {
         window.navigationBarColor = bg
         render()
         updateFolderState()
+        updateAllFilesAccessState()
     }
 
     override fun onResume() {
         super.onResume()
         if (::folderStatus.isInitialized) updateFolderState()
+        if (::allFilesStatus.isInitialized) updateAllFilesAccessState()
     }
 
     private fun render() {
@@ -121,6 +130,28 @@ class PermissionCenterActivity : Activity() {
         folderCard.addView(resultText, match())
         page.addView(folderCard, matchTop(10))
 
+        if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.R) {
+            val broadStorageCard = card()
+            broadStorageCard.addView(text("3 • PEMINDAIAN PENYIMPANAN BERSAMA", 13f, accent, true), match())
+            broadStorageCard.addView(space(6))
+            broadStorageCard.addView(text(
+                "Mode lebih luas ini bersifat opsional. Untuk memakainya, Android meminta kamu mengaktifkan All files access dari Pengaturan khusus aplikasi. Izin ini sensitif; aktifkan hanya bila kamu memahami cakupannya.",
+                12f, mainText
+            ), match())
+            broadStorageCard.addView(space(7))
+            allFilesStatus = text("Memeriksa status akses...", 12f, warning)
+            broadStorageCard.addView(allFilesStatus, match())
+            val settingsButton = actionButton("BUKA PENGATURAN ALL FILES ACCESS", false)
+            settingsButton.setOnClickListener { openAllFilesAccessSettings() }
+            broadStorageCard.addView(settingsButton, matchTop(9))
+
+            allFilesScanButton = actionButton("PINDAI PENYIMPANAN BERSAMA", false)
+            allFilesScanButton.isEnabled = false
+            allFilesScanButton.setOnClickListener { startSharedStorageScan() }
+            broadStorageCard.addView(allFilesScanButton, matchTop(7))
+            page.addView(broadStorageCard, matchTop(10))
+        }
+
         val limitsCard = card()
         limitsCard.addView(text("3 • IZIN KHUSUS LAINNYA", 13f, accent, true), match())
         limitsCard.addView(space(6))
@@ -130,7 +161,7 @@ class PermissionCenterActivity : Activity() {
         ), match())
         limitsCard.addView(space(8))
         limitsCard.addView(text(
-            "ZEIYAN tidak meminta MANAGE_EXTERNAL_STORAGE / All files access. Folder dipilih melalui Android Storage Access Framework sehingga cakupan baca dibatasi pada folder yang kamu setujui.",
+            "All files access tidak wajib. Pilihan folder melalui Storage Access Framework tetap menjadi opsi yang lebih terbatas. Mode penyimpanan bersama hanya membaca file yang dapat dijangkau Android; area privat aplikasi lain dan bagian sistem tetap tidak terbuka.",
             12f, mainText
         ), match())
         val appSettings = actionButton("BUKA INFO & IZIN APLIKASI", false)
@@ -171,6 +202,7 @@ class PermissionCenterActivity : Activity() {
         }
         scanButton.isEnabled = hasGrant && !scanning
         revokeButton.isEnabled = hasGrant && !scanning
+        if (::allFilesScanButton.isInitialized) allFilesScanButton.isEnabled = hasAllFilesAccess() && !scanning
         if (scanning) scanButton.isEnabled = false
     }
 
@@ -229,6 +261,7 @@ class PermissionCenterActivity : Activity() {
         scanning = true
         scanButton.text = "MEMINDAI FOLDER..."
         scanButton.isEnabled = false
+        if (::allFilesScanButton.isInitialized) allFilesScanButton.isEnabled = false
         resultText.text = "Memeriksa daftar file dan menghitung hash lokal..."
         worker.execute {
             val result = runCatching { scanTree(uri) }
@@ -236,6 +269,7 @@ class PermissionCenterActivity : Activity() {
                 scanning = false
                 scanButton.text = "PINDAI ULANG FOLDER"
                 updateFolderState()
+                updateAllFilesAccessState()
                 resultText.text = result.getOrElse {
                     "Pemindaian tidak selesai: ${it.message ?: "penyedia folder tidak dapat dibaca."}"
                 }
@@ -362,6 +396,184 @@ class PermissionCenterActivity : Activity() {
         }
         val hash = digest.digest().joinToString("") { "%02x".format(it) }
         return total to hash
+    }
+
+    private fun hasAllFilesAccess(): Boolean =
+        Build.VERSION.SDK_INT >= Build.VERSION_CODES.R && Environment.isExternalStorageManager()
+
+    private fun updateAllFilesAccessState() {
+        if (!::allFilesStatus.isInitialized) return
+        val granted = hasAllFilesAccess()
+        allFilesStatus.text = if (granted) {
+            "AKSES AKTIF • Pemindaian baca penyimpanan bersama utama tersedia."
+        } else {
+            "BELUM AKTIF • Tidak ada pemindaian luas sebelum kamu menyetujuinya di Pengaturan."
+        }
+        allFilesScanButton.isEnabled = granted && !scanning
+    }
+
+    private fun openAllFilesAccessSettings() {
+        if (Build.VERSION.SDK_INT < Build.VERSION_CODES.R) return
+        val appSettings = Intent(Settings.ACTION_MANAGE_APP_ALL_FILES_ACCESS_PERMISSION).apply {
+            data = Uri.parse("package:$packageName")
+        }
+        try {
+            startActivity(appSettings)
+        } catch (_: Exception) {
+            startActivity(Intent(Settings.ACTION_MANAGE_ALL_FILES_ACCESS_PERMISSION))
+        }
+    }
+
+    private fun startSharedStorageScan() {
+        if (!hasAllFilesAccess()) {
+            openAllFilesAccessSettings()
+            return
+        }
+        if (scanning) return
+        scanning = true
+        scanButton.isEnabled = false
+        if (::allFilesScanButton.isInitialized) {
+            allFilesScanButton.text = "MEMINDAI PENYIMPANAN..."
+            allFilesScanButton.isEnabled = false
+        }
+        resultText.text = "Memindai file yang dapat dibaca pada penyimpanan bersama utama..."
+        worker.execute {
+            val result = runCatching { scanPrimarySharedStorage() }
+            runOnUiThread {
+                scanning = false
+                updateFolderState()
+                updateAllFilesAccessState()
+                allFilesScanButton.text = "PINDAI ULANG PENYIMPANAN BERSAMA"
+                resultText.text = result.getOrElse {
+                    "Pemindaian penyimpanan bersama tidak selesai: ${it.message ?: "akses file tidak tersedia."}"
+                }
+            }
+        }
+    }
+
+    @Suppress("DEPRECATION")
+    private fun scanPrimarySharedStorage(): String {
+        val root = Environment.getExternalStorageDirectory().canonicalFile
+        require(root.exists() && root.isDirectory && root.canRead()) {
+            "Penyimpanan bersama utama tidak dapat dibaca."
+        }
+        val rootPath = root.path
+        val prefix = rootPath.trimEnd(File.separatorChar) + File.separator
+        val pending = ArrayDeque<File>()
+        pending.add(root)
+        val reviewExtensions = setOf(
+            "apk", "dex", "jar", "so", "elf", "exe", "sh", "bat",
+            "cmd", "ps1", "vbs", "js", "msi"
+        )
+        val hashes = HashSet<String>()
+        val samples = mutableListOf<String>()
+        var directories = 0
+        var files = 0
+        var hashed = 0
+        var skipped = 0
+        var candidates = 0
+        var duplicateHashes = 0
+        var errors = 0
+        var visited = 0
+        var totalBytes = 0L
+
+        while (pending.isNotEmpty() && visited < MAX_ITEMS) {
+            val current = pending.removeFirst()
+            visited++
+            val canonical = runCatching { current.canonicalFile }.getOrNull()
+            if (canonical == null || Files.isSymbolicLink(current.toPath())) {
+                skipped++
+                continue
+            }
+            val path = canonical.path
+            if (path != rootPath && !path.startsWith(prefix)) {
+                skipped++
+                continue
+            }
+            val relative = if (path == rootPath) "" else path.removePrefix(prefix).replace(File.separatorChar, '/')
+            if (relative == "Android/data" || relative.startsWith("Android/data/") ||
+                relative == "Android/obb" || relative.startsWith("Android/obb/")) {
+                skipped++
+                continue
+            }
+
+            if (canonical.isDirectory) {
+                directories++
+                val children = canonical.listFiles()
+                if (children == null) {
+                    errors++
+                    continue
+                }
+                children.forEach { child ->
+                    if (Files.isSymbolicLink(child.toPath())) skipped++ else pending.add(child)
+                }
+                continue
+            }
+            if (!canonical.isFile) {
+                skipped++
+                continue
+            }
+
+            files++
+            val extension = canonical.name.substringAfterLast('.', "").lowercase()
+            if (extension in reviewExtensions) {
+                candidates++
+                if (samples.size < 10) samples += relative.take(100)
+            }
+            val remaining = MAX_TOTAL_BYTES - totalBytes
+            if (remaining <= 0L || !canonical.canRead()) {
+                skipped++
+                continue
+            }
+            val readLimit = minOf(MAX_FILE_BYTES, remaining)
+            val result = runCatching { hashLocalFile(canonical, readLimit) }.getOrNull()
+            if (result == null) {
+                skipped++
+            } else {
+                hashed++
+                totalBytes += result.first
+                if (!hashes.add(result.second)) duplicateHashes++
+            }
+        }
+
+        val truncated = pending.isNotEmpty() || visited >= MAX_ITEMS
+        return buildString {
+            appendLine("PEMINDAIAN PENYIMPANAN BERSAMA SELESAI")
+            appendLine("Cakupan: penyimpanan bersama utama yang dapat dibaca Android")
+            appendLine("Direktori ditemukan: $directories")
+            appendLine("File ditemukan: $files")
+            appendLine("SHA-256 berhasil dihitung: $hashed")
+            appendLine("Data dibaca: $totalBytes byte")
+            appendLine("File dilewati / tidak terbaca / melewati batas: $skipped")
+            appendLine("Hash duplikat dalam penyimpanan: $duplicateHashes")
+            appendLine("File bertipe aplikasi atau skrip untuk ditinjau manual: $candidates")
+            if (samples.isNotEmpty()) {
+                appendLine()
+                appendLine("Contoh file untuk ditinjau:")
+                samples.forEach { appendLine("• $it") }
+            }
+            if (errors > 0) appendLine("Direktori yang tidak dapat dibaca: $errors")
+            if (truncated) appendLine("Batas $MAX_ITEMS item tercapai; sebagian penyimpanan belum diperiksa.")
+            appendLine()
+            append("Interpretasi: pemindaian ini hanya membaca dan menghitung hash. File tidak diubah, dihapus, dijalankan, atau diunggah. Hash belum dicocokkan dengan database ancaman. Android tetap melindungi data privat aplikasi lain dan area sistem.")
+        }
+    }
+
+    private fun hashLocalFile(file: File, maxBytes: Long): Pair<Long, String>? {
+        val digest = MessageDigest.getInstance("SHA-256")
+        var total = 0L
+        FileInputStream(file).use { stream ->
+            val buffer = ByteArray(8192)
+            while (true) {
+                val count = stream.read(buffer)
+                if (count < 0) break
+                if (count == 0) continue
+                total += count
+                if (total > maxBytes) return null
+                digest.update(buffer, 0, count)
+            }
+        }
+        return total to digest.digest().joinToString("") { "%02x".format(it) }
     }
 
     private fun visiblePackageCount(): Int = runCatching {
