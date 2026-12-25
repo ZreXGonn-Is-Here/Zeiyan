@@ -144,7 +144,39 @@ async function route(req,env) {
     const result=await gemini(env,{messages,context});
     return json({...result,attempts:1,fallbackUsed:false,stored:false,notice:"Chat is not stored by ZEIYAN server."});
   }
-  if(method==="POST"&&path==="/v1/analyze-code") throw Object.assign(new Error("source_analysis_temporarily_unavailable"),{status:501});
+  if(method==="POST"&&path==="/v1/analyze-code"){
+    await limit(env,"code_analysis",device.id,5,900000);
+    const b=await body(req,64*1024);
+    const allowed=new Set(["consent","privacyNoticeVersion","sourceType","sourceCode"]);
+    if(!b||typeof b!=="object"||Array.isArray(b)||Object.keys(b).length!==allowed.size||Object.keys(b).some(k=>!allowed.has(k)))throw Object.assign(new Error("invalid_code_request_fields"),{status:400});
+    if(b.consent!==true||b.privacyNoticeVersion!=="1")throw Object.assign(new Error("explicit_code_consent_required"),{status:400});
+    const types=new Set(["java","kotlin","javascript","typescript","smali","manifest_xml"]);
+    if(!types.has(b.sourceType))throw Object.assign(new Error("unsupported_source_type"),{status:400});
+    if(typeof b.sourceCode!=="string"||!b.sourceCode.trim())throw Object.assign(new Error("empty_source_code"),{status:400});
+    const sourceBytes=new TextEncoder().encode(b.sourceCode).length;
+    if(sourceBytes>48*1024)throw Object.assign(new Error("source_code_too_large"),{status:413});
+    const secrets=[/-----BEGIN (?:RSA |EC |OPENSSH )?PRIVATE KEY-----/i,/\\b(?:api[_-]?key|client[_-]?secret|password|access[_-]?token)\\b\\s*[:=]\\s*["'][^"']{12,}["']/i];
+    if(secrets.some(p=>p.test(b.sourceCode)))throw Object.assign(new Error("possible_secret_detected_remove_before_upload"),{status:400});
+    const rules=[
+      ["dynamic-code-loading","Dynamic code loading API","dynamic_code_loading","medium","medium",[/\\bDexClassLoader\\b/g,/\\bInMemoryDexClassLoader\\b/g,/\\bPathClassLoader\\b/g],"The source references APIs that can load code dynamically. This can be legitimate, but it deserves review because the loaded code may not be present in the original package.","Verify where the loaded code comes from, how it is authenticated, and whether the feature is required."],
+      ["process-execution","Process execution API","process_execution","medium","medium",[/\\bRuntime\\s*\\.\\s*getRuntime\\s*\\(\\s*\\)\\s*\\.\\s*exec\\s*\\(/g,/\\bnew\\s+ProcessBuilder\\s*\\(/g],"The source references an API that can start another process. Its purpose and inputs need context.","Review the exact command construction and ensure it cannot be influenced by untrusted input."],
+      ["accessibility-service","Accessibility service capability","accessibility_service","medium","high",[/\\bAccessibilityService\\b/g,/BIND_ACCESSIBILITY_SERVICE/g],"The source references Android accessibility-service capability. Accessibility services can access sensitive interface information when enabled by the user.","Confirm that accessibility is essential to the app's stated function and explain its use clearly to the user."],
+      ["device-admin","Device administrator capability","device_admin","medium","high",[/\\bDeviceAdminReceiver\\b/g,/BIND_DEVICE_ADMIN/g],"The source references device-administration capability. Legitimate management and security apps may use it.","Check why device-admin access is needed and ensure users can understand and revoke it."],
+      ["sms-capability","SMS access or sending capability","sms_capability","medium","medium",[/\\bSmsManager\\b/g,/android\\.permission\\.(?:READ_SMS|RECEIVE_SMS|SEND_SMS)\\b/g],"The source references sensitive SMS APIs or permissions. This can be legitimate for messaging apps but requires a clear reason.","Check whether SMS access is essential and avoid requesting permissions unrelated to the app's core function."],
+      ["screen-capture","Screen capture capability","screen_capture","medium","medium",[/\\bMediaProjectionManager\\b/g,/\\bMediaProjection\\b/g],"The source references Android screen-capture APIs. Capture still depends on Android's user-consent flow.","Verify that capture is initiated transparently and only after the user grants Android's system prompt."],
+      ["package-installation","Package installation capability","package_installation","medium","medium",[/REQUEST_INSTALL_PACKAGES/g,/\\bPackageInstaller\\b/g],"The source references package-installation capability. This can be used by app stores or device-management tools.","Confirm the app has a legitimate install workflow and does not mislead users about what is being installed."],
+      ["webview-bridge","WebView JavaScript bridge","webview_bridge","low","medium",[/\\baddJavascriptInterface\\s*\\(/g],"The source references a JavaScript bridge between WebView content and native app code. Risk depends on which pages can access the bridge.","Restrict the bridge to trusted content and review which native methods are exposed."],
+      ["reflection","Reflection-based access","reflection","info","low",[/\\bClass\\s*\\.\\s*forName\\s*\\(/g,/\\bMethod\\s*\\.\\s*invoke\\s*\\(/g],"The source references reflection. This is common in frameworks and libraries and is not inherently suspicious.","Review the target classes and methods only when other evidence gives a reason to investigate further."]
+    ];
+    const indicators=[];
+    for(const [id,title,category,severity,confidence,patterns,explanation,recommendation] of rules){
+      let matchCount=0;
+      for(const p of patterns){const flags=p.flags.includes("g")?p.flags:p.flags+"g";const re=new RegExp(p.source,flags);while(re.exec(b.sourceCode)!==null)matchCount++;}
+      if(matchCount)indicators.push({id,title,category,severity,confidence,matchCount,explanation,recommendation});
+    }
+    const sourceSha256=hex(await crypto.subtle.digest("SHA-256",new TextEncoder().encode(b.sourceCode)));
+    return json({analysisVersion:"0.1.0",mode:"static_source_rules",sourceType:b.sourceType,sourceBytes,sourceSha256,sourceRetained:false,indicatorCount:indicators.length,indicators,summary:indicators.length===0?"No configured indicators were found in this text. This does not prove the source or app is safe.":"Configured capabilities were referenced in this source. Review each indicator in context; matches are not proof of malicious behavior."});
+  }
   throw Object.assign(new Error("not_found"),{status:404});
 }
 export default {
