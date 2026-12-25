@@ -37,7 +37,7 @@ class ServerSettingsActivity : Activity() {
         val page = LinearLayout(this).apply {
             orientation = LinearLayout.VERTICAL
             setPadding(dp(18), dp(22), dp(18), dp(28))
-            setBackgroundColor(background)
+            setBackgroundColor(this@ServerSettingsActivity.background)
         }
 
         page.addView(text("KONEKSI ONLINE", 23f, accent, true), match())
