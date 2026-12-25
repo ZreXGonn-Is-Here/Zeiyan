@@ -64,13 +64,14 @@ test("calls Gemini REST API without exposing key in request body", async () => {
       { role: "user", content: "Lanjutkan." }
     ],
     context: "Patch: 2025-01-01",
-    env: { GEMINI_API_KEY: "test-secret", GEMINI_MODEL: "gemini-test" },
+    env: { GEMINI_API_KEY: "test-secret", GEMINI_MODEL: "gemini-4-hydrogen" },
     fetchImpl: async (url, options) => {
       captured = { url, options, body: JSON.parse(options.body) };
       return jsonResponse({ candidates: [{ content: { parts: [{ text: "Periksa pembaruan resmi." }] } }] });
     }
   });
-  assert.equal(captured.url, "https://generativelanguage.googleapis.com/v1beta/models/gemini-test:generateContent");
+  assert.equal(captured.url, "https://generativelanguage.googleapis.com/v1beta/models/gemini-4-hydrogen:generateContent");
+  assert.deepEqual(captured.body.generationConfig.thinkingConfig, { thinkingLevel: "LOW" });
   assert.equal(captured.options.headers["x-goog-api-key"], "test-secret");
   assert.equal(captured.body.contents[1].role, "model");
   assert.equal(captured.body.contents[2].role, "user");
@@ -79,6 +80,32 @@ test("calls Gemini REST API without exposing key in request body", async () => {
   assert.equal(result.provider, "gemini");
   assert.equal(result.reply, "Periksa pembaruan resmi.");
   assert.equal(result.fallbackUsed, false);
+});
+
+test("retries an empty Gemini Hydrogen completion and succeeds on the next attempt", async () => {
+  let calls = 0;
+  const delays = [];
+  const result = await generateAiChatReply({
+    messages: [{ role: "user", content: "Apa arti security patch?" }],
+    env: {
+      GEMINI_API_KEY: "test-secret",
+      AI_RETRY_ATTEMPTS: "2",
+      AI_RETRY_BASE_DELAY_MS: "100",
+      AI_RETRY_MAX_DELAY_MS: "100"
+    },
+    sleepImpl: async (ms) => { delays.push(ms); },
+    fetchImpl: async () => {
+      calls += 1;
+      if (calls === 1) {
+        return jsonResponse({ candidates: [{ content: {}, finishReason: "MAX_TOKENS" }] });
+      }
+      return jsonResponse({ candidates: [{ content: { parts: [{ text: "Security patch memperbaiki kerentanan sistem." }] } }] });
+    }
+  });
+  assert.equal(calls, 2);
+  assert.deepEqual(delays, [100]);
+  assert.equal(result.reply, "Security patch memperbaiki kerentanan sistem.");
+  assert.equal(result.attempts, 2);
 });
 
 test("retries a transient Gemini 503 and succeeds on the next attempt", async () => {
