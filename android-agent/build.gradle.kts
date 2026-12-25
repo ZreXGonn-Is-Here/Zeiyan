@@ -56,7 +56,7 @@ val verifyZeiyanFeatureRegistry by tasks.registering {
                 "MainActivity.kt" to "BUKA INFO & IZIN APLIKASI"
             ),
             "server_enrollment" to listOf(
-                "MainActivity.kt" to "PENGATURAN SERVER",
+                "MainActivity.kt" to "KONEKSI ONLINE (OPSIONAL)",
                 "ServerSettingsActivity.kt" to "COBA HUBUNGKAN LAYANAN ONLINE",
                 "ServerSettingsActivity.kt" to "CABUT AKSES ONLINE"
             ),
