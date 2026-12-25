@@ -27,6 +27,7 @@ Set these variables in the server's private `.env` file:
 
 - `GEMINI_API_KEY`: key created for the Google AI Studio project.
 - `GEMINI_MODEL`: optional model ID; defaults to `gemini-4-hydrogen`.
+- `GEMINI_THINKING_LEVEL`: optional Hydrogen reasoning level; defaults to `LOW` for faster chat replies. Supported values are `LOW`, `MEDIUM`, `HIGH`, and `XHIGH`. This setting is applied when the configured model is `gemini-4-hydrogen`.
 - `GROQ_API_KEY` and `GROQ_MODEL`: optional alternate provider.
 - `OPENAI_API_KEY` and `OPENAI_MODEL`: optional alternate provider.
 - `AI_PROVIDER_FAILOVER`: optional; defaults to `false`. Set to `true` only after reviewing the additional provider data transfer described above.
