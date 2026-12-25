@@ -75,11 +75,11 @@ object FeatureIntelligenceEngine {
             name = "Koneksi online otomatis",
             availability = FeatureAvailability.CONDITIONAL,
             location = "Aktivitas ServerSettingsActivity",
-            entryPoint = "PENGATURAN SERVER → COBA HUBUNGKAN LAYANAN ONLINE",
-            steps = listOf("Fitur lokal dapat langsung digunakan tanpa akun.", "Untuk membuat sesi online, buka PENGATURAN SERVER lalu tekan COBA HUBUNGKAN LAYANAN ONLINE, atau setujui penggunaan fitur online yang memerlukannya.", "ZEIYAN membuat sesi Guest secara otomatis; tidak perlu kode admin, nama perangkat, atau login Google.", "Untuk memutus akses, tekan CABUT AKSES ONLINE."),
+            entryPoint = "KONEKSI ONLINE (OPSIONAL) → COBA HUBUNGKAN LAYANAN ONLINE",
+            steps = listOf("Fitur lokal dapat langsung digunakan tanpa akun.", "Untuk membuat sesi online, buka KONEKSI ONLINE (OPSIONAL) lalu tekan COBA HUBUNGKAN LAYANAN ONLINE, atau setujui penggunaan fitur online yang memerlukannya.", "ZEIYAN membuat sesi Guest secara otomatis; tidak perlu kode admin, nama perangkat, atau login Google.", "Untuk memutus akses, tekan CABUT AKSES ONLINE."),
             prerequisites = "Memerlukan server yang dapat dijangkau. HTTP hanya diizinkan untuk localhost; server jarak jauh wajib memakai HTTPS.",
             boundaries = "Sesi Guest menggunakan ID acak, token yang disimpan aman di perangkat, dan masa aktif 30 hari. Pembuatan sesi dibatasi di server. Koneksi tidak berarti provider AI tersedia.",
-            assistantGuidance = "Jangan meminta pengguna mendaftar manual. Arahkan ke PENGATURAN SERVER > COBA HUBUNGKAN LAYANAN ONLINE jika mereka ingin menguji koneksi."
+            assistantGuidance = "Jangan meminta pengguna mendaftar manual. Arahkan ke KONEKSI ONLINE (OPSIONAL) > COBA HUBUNGKAN LAYANAN ONLINE jika mereka ingin menguji koneksi."
 
         ),
         ZeiyanFeature(
@@ -135,7 +135,7 @@ object FeatureIntelligenceEngine {
             steps = listOf("Buka panel asisten.", "Baca pemberitahuan privasi.", "Centang IZINKAN CHAT AI ONLINE UNTUK SESI INI. Akses Guest dibuat otomatis ketika dibutuhkan.", "Kirim pertanyaan setelah status provider siap."),
             prerequisites = "Memerlukan server yang dapat dijangkau, provider AI yang benar-benar dikonfigurasi, koneksi internet, dan persetujuan sesi dari pengguna.",
             boundaries = "Sesi Guest tidak memerlukan login. Ketersediaan provider dapat berubah. Jika online gagal, aplikasi kembali ke jawaban lokal. Jangan mengklaim AI online aktif hanya karena server terhubung.",
-            assistantGuidance = "Untuk chat online, periksa status provider dan sesi server dahulu. Persetujuan online bersifat per sesi; jika tidak tersedia, gunakan mode lokal."
+            assistantGuidance = "Untuk chat online, centang IZINKAN CHAT AI ONLINE UNTUK SESI INI. Sesi Guest dibuat otomatis; periksa status provider. Jika server atau provider tidak tersedia, gunakan mode lokal."
         ),
         ZeiyanFeature(
             id = "adaptive_follow_up_plan",
