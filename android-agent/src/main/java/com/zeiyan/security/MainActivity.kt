@@ -148,61 +148,14 @@ class MainActivity : Activity() {
         permissionCard.addView(label("PUSAT PERIZINAN & AKSES", 12f, accent, true))
         permissionCard.addView(space(7))
         permissionCard.addView(label(
-            "Ringkasan ini menunjukkan akses yang benar-benar dipakai ZEIYAN. Tidak perlu mengaktifkan izin tambahan yang belum dibutuhkan.",
+            "Perluas pemeriksaan dengan memilih folder yang memang ingin diperiksa. Akses dibatasi pada pilihanmu dan bisa dicabut kapan saja.",
             13f, primaryText
         ))
-        permissionCard.addView(space(10))
-
-        val internetGranted = checkSelfPermission(android.Manifest.permission.INTERNET) ==
-            android.content.pm.PackageManager.PERMISSION_GRANTED
-        permissionCard.addView(label("1. KONEKSI INTERNET", 12f, primaryText, true))
-        permissionCard.addView(label(
-            (if (internetGranted) "● TERSEDIA" else "● TIDAK TERSEDIA") +
-                " • Izin normal dari manifest; dipakai saat fitur server digunakan. Tidak ada dialog izin runtime.",
-            11f, if (internetGranted) accent else warning
-        ))
-        permissionCard.addView(space(9))
-
-        val packageVisibility = checkSelfPermission("android.permission.QUERY_ALL_PACKAGES") ==
-            android.content.pm.PackageManager.PERMISSION_GRANTED
-        permissionCard.addView(label("2. INVENTARIS APLIKASI", 12f, primaryText, true))
-        permissionCard.addView(label(
-            (if (packageVisibility) "● DEKLARASI TERSEDIA" else "● TIDAK TERSEDIA") +
-                " • Dipakai untuk metadata aplikasi lokal. Ini bukan tombol izin biasa yang dapat dinyalakan pengguna; distribusi Google Play tetap harus memenuhi kebijakan visibilitas paket.",
-            11f, if (packageVisibility) accent else warning
-        ))
-        permissionCard.addView(space(9))
-
-        permissionCard.addView(label("3. FILE / APK", 12f, primaryText, true))
-        permissionCard.addView(label(
-            "● PILIH MANUAL • Akses hanya ke file yang kamu pilih melalui pemilih file Android. ZEIYAN tidak meminta akses seluruh penyimpanan.",
-            11f, accent
-        ))
-        permissionCard.addView(space(9))
-
-        permissionCard.addView(label("4. PENGIRIMAN LAPORAN", 12f, primaryText, true))
-        permissionCard.addView(label(
-            "● PERSETUJUAN PER LAPORAN • Tidak ada unggahan otomatis. Persetujuan dicentang pada kartu analisis server setiap kali laporan akan dikirim.",
-            11f, accent
-        ))
-        permissionCard.addView(space(9))
-
-        permissionCard.addView(label("5. AKSES KHUSUS ANDROID", 12f, primaryText, true))
-        permissionCard.addView(label(
-            "BELUM DIMINTA • Usage Access, Accessibility, VPN, lokasi, kamera, mikrofon, dan kontak belum diminta oleh versi ini. Jangan aktifkan akses tersebut untuk ZEIYAN saat belum ada fitur yang memerlukannya.",
-            11f, mutedText
-        ))
-        permissionCard.addView(space(9))
-
-        val appSettingsButton = actionButton("BUKA INFO & IZIN APLIKASI", surfaceAlt, primaryText)
-        appSettingsButton.setOnClickListener {
-            val settingsIntent = Intent(
-                android.provider.Settings.ACTION_APPLICATION_DETAILS_SETTINGS,
-                Uri.parse("package:" + packageName)
-            )
-            startActivity(settingsIntent)
+        val permissionCenterButton = actionButton("BUKA PUSAT PERIZINAN", accent, Color.rgb(7, 24, 28))
+        permissionCenterButton.setOnClickListener {
+            startActivity(Intent(this, PermissionCenterActivity::class.java))
         }
-        permissionCard.addView(appSettingsButton, matchWrap())
+        permissionCard.addView(permissionCenterButton, matchWrapWithTop(9))
         val serverAccessButton = actionButton("KELOLA KONEKSI ONLINE", surfaceAlt, primaryText)
         serverAccessButton.setOnClickListener {
             startActivity(Intent(this, ServerSettingsActivity::class.java))
@@ -256,7 +209,7 @@ class MainActivity : Activity() {
         page.addView(space(12))
         page.addView(
             label(
-                "ZEIYAN 0.3.0-dev • LOCAL + SERVER PREVIEW • Tidak ada jaminan deteksi 100%.",
+                "ZEIYAN 0.3.3-dev • LOCAL + SERVER PREVIEW • Tidak ada jaminan deteksi 100%.",
                 11f,
                 mutedText
             ),
@@ -360,7 +313,7 @@ class MainActivity : Activity() {
             else -> "SARAN BERBASIS ATURAN • CHAT AI ONLINE OPSIONAL"
         }
         pipelineStage(pipeline, "4  SARAN ANALISIS & CHAT AI", adviceState,
-            "Asisten lokal selalu tersedia. Chat online hanya aktif setelah persetujuan sesi, pendaftaran perangkat, dan konfigurasi provider di server.")
+            "Asisten lokal selalu tersedia. Chat online memerlukan persetujuan sesi Guest dan konfigurasi provider di server.")
 
         page.addView(pipeline, matchWrapWithTop(12))
     }
