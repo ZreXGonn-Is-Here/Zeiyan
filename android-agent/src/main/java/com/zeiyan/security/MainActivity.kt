@@ -327,7 +327,7 @@ class MainActivity : Activity() {
             uploadingReport -> "SEDANG MENGIRIM LAPORAN"
             reportUploadStatus?.startsWith("Terkirim.") == true -> "ANALISIS SERVER SELESAI"
             reportUploadStatus?.startsWith("Pengiriman gagal:") == true -> "PENGIRIMAN GAGAL"
-            !BackendSession.hasSession(this) -> "BELUM TERDAFTAR"
+            !BackendSession.hasSession(this) -> "AKSES ONLINE BELUM DIHUBUNGKAN"
             report == null -> "SESI SIAP • MENUNGGU PERSETUJUAN"
             else -> "SIAP • MENUNGGU PERSETUJUAN PENGIRIMAN"
         }
@@ -519,16 +519,11 @@ class MainActivity : Activity() {
                 mutedText
             )
         )
-        val hasSession = BackendSession.hasSession(this)
-        if (!hasSession) {
-            uploadCard.addView(space(8))
-            uploadCard.addView(label("Perangkat belum terdaftar ke server.", 12f, warning, true))
-            val openSettings = actionButton("BUKA PENGATURAN SERVER", surfaceAlt, primaryText)
-            openSettings.setOnClickListener {
-                startActivity(Intent(this, ServerSettingsActivity::class.java))
-            }
-            uploadCard.addView(openSettings, matchWrapWithTop(6))
-        }
+        uploadCard.addView(space(8))
+        uploadCard.addView(label(
+            "Akses online dibuat otomatis saat kamu menyetujui pengiriman. Tidak perlu kode pendaftaran atau akun.",
+            12f, mutedText
+        ))
         lateinit var uploadButton: Button
         val uploadConsent = CheckBox(this).apply {
             text = "Saya setuju mengirim ringkasan pemeriksaan ini ke server ZEIYAN."
@@ -538,25 +533,19 @@ class MainActivity : Activity() {
             isChecked = reportUploadConsent
             setOnCheckedChangeListener { _, checked ->
                 reportUploadConsent = checked
-                uploadButton.isEnabled = checked && hasSession && !uploadingReport
+                uploadButton.isEnabled = checked && !uploadingReport
             }
         }
         uploadCard.addView(uploadConsent, matchWrapWithTop(8))
 
         uploadButton = actionButton(
             if (uploadingReport) "MENGIRIM LAPORAN..." else "KIRIM RINGKASAN KE SERVER",
-            if (reportUploadConsent && hasSession && !uploadingReport) accent else surfaceAlt,
-            if (reportUploadConsent && hasSession && !uploadingReport) Color.rgb(7, 24, 28) else mutedText
+            if (reportUploadConsent && !uploadingReport) accent else surfaceAlt,
+            if (reportUploadConsent && !uploadingReport) Color.rgb(7, 24, 28) else mutedText
         )
-        uploadButton.isEnabled = reportUploadConsent && hasSession && !uploadingReport
+        uploadButton.isEnabled = reportUploadConsent && !uploadingReport
         uploadButton.setOnClickListener {
             if (!reportUploadConsent || uploadingReport) return@setOnClickListener
-            if (!BackendSession.hasSession(this)) {
-                reportUploadStatus = "Sesi server tidak tersedia. Daftarkan ulang perangkat."
-                reportUploadConsent = false
-                render()
-                return@setOnClickListener
-            }
             uploadingReport = true
             reportUploadStatus = "Mengirim data yang sudah dijelaskan di atas..."
             render()
@@ -713,26 +702,27 @@ class MainActivity : Activity() {
                 if (!checked) {
                     assistantStatusText = "MODE LOKAL • CHAT TIDAK DIKIRIM"
                     assistantStatusLabel?.text = assistantStatusText
-                } else if (!BackendSession.hasSession(this@MainActivity)) {
-                    assistantStatusText = "SERVER BELUM TERDAFTAR"
-                assistantStatusLabel?.text = assistantStatusText
                 } else {
-                    assistantStatusText = "MEMERIKSA KONFIGURASI SERVER..."
-                assistantStatusLabel?.text = assistantStatusText
+                    assistantStatusText = "MENGAKTIFKAN AKSES ONLINE..."
+                    assistantStatusLabel?.text = assistantStatusText
                     executor.execute {
-                        val result = runCatching { ZeiyanBackendApi.health(this@MainActivity) }
+                        val result = runCatching {
+                            ZeiyanBackendApi.ensureGuestSession(this@MainActivity)
+                            ZeiyanBackendApi.health(this@MainActivity)
+                        }
                         runOnUiThread {
+                            if (!assistantCloudConsent) return@runOnUiThread
                             val health = result.getOrNull()
                             assistantStatusText = when {
-                                result.isFailure -> "SERVER TIDAK TERJANGKAU"
+                                result.isFailure -> "SERVER TIDAK TERJANGKAU • MODE LOKAL TETAP SIAP"
                                 health?.optBoolean("aiEnabled", false) == true -> {
                                     val provider = health.optString("aiProvider", "cloud").uppercase(java.util.Locale.ROOT)
                                     val failover = if (health.optBoolean("aiProviderFailover", false)) " • FAILOVER AKTIF" else ""
                                     "$provider TERKONFIGURASI$failover • SIAP DITES"
                                 }
-                                else -> "PROVIDER AI BELUM DIKONFIGURASI"
+                                else -> "TERHUBUNG • PROVIDER AI BELUM DIKONFIGURASI"
                             }
-                    assistantStatusLabel?.text = assistantStatusText
+                            assistantStatusLabel?.text = assistantStatusText
                         }
                     }
                 }
@@ -813,18 +803,6 @@ class MainActivity : Activity() {
                 assistantStatusText = "MODE LOKAL • CHAT TIDAK DIKIRIM"
                 assistantStatusLabel?.text = assistantStatusText
                 chatLines += ChatLine(false, companion.reply(question, report, analystPlanSummary, apkReviewContext))
-                refreshAssistantMessages()
-                return@sendQuestion
-            }
-
-            if (!BackendSession.hasSession(this)) {
-                assistantStatusText = "SERVER BELUM TERDAFTAR • MODE LOKAL"
-                assistantStatusLabel?.text = assistantStatusText
-                chatLines += ChatLine(
-                    false,
-                    "AI online belum dapat digunakan karena perangkat belum terdaftar ke server. Tidak ada pesan yang dikirim.\n\nJawaban lokal:\n" +
-                        companion.reply(question, report, analystPlanSummary, apkReviewContext)
-                )
                 refreshAssistantMessages()
                 return@sendQuestion
             }
