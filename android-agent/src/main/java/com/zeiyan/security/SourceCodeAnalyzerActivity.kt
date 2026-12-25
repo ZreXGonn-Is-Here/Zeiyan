@@ -66,9 +66,9 @@ class SourceCodeAnalyzerActivity : Activity() {
         sessionCard.addView(
             text(
                 if (BackendSession.hasSession(this)) {
-                    "Perangkat terdaftar • " + BackendSession.baseUrl(this)
+                    "Sesi Guest tersimpan • " + BackendSession.baseUrl(this)
                 } else {
-                    "Belum ada sesi perangkat. Daftarkan perangkat terlebih dahulu."
+                    "Sesi Guest dibuat otomatis saat analisis dikirim setelah persetujuan."
                 },
                 12f,
                 muted
@@ -233,11 +233,6 @@ class SourceCodeAnalyzerActivity : Activity() {
         val code = selectedCode ?: return
         val type = selectedType ?: return
         if (!consent.isChecked) return
-        if (!BackendSession.hasSession(this)) {
-            resultText.text = "Daftarkan perangkat pada Pengaturan Server terlebih dahulu."
-            return
-        }
-
         analyzeButton.isEnabled = false
         resultText.text = "Mengirim teks yang dipilih dan menjalankan analisis statis..."
         executor.execute {
@@ -289,8 +284,7 @@ class SourceCodeAnalyzerActivity : Activity() {
     }
 
     private fun updateAnalyzeEnabled() {
-        val enabled = selectedCode != null && consent.isChecked &&
-            BackendSession.hasSession(this) && !executor.isShutdown
+        val enabled = selectedCode != null && consent.isChecked && !executor.isShutdown
         analyzeButton.isEnabled = enabled
         analyzeButton.backgroundTintList = android.content.res.ColorStateList.valueOf(
             if (enabled) accent else surface
