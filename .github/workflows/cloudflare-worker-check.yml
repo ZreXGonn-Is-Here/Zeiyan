@@ -1,0 +1,42 @@
+name: ZEIYAN Cloudflare Worker Checks
+
+on:
+  push:
+    branches: [cloudflare-worker-migration, main]
+    paths:
+      - "cloudflare-worker/**"
+      - ".github/workflows/cloudflare-worker-check.yml"
+  pull_request:
+    paths:
+      - "cloudflare-worker/**"
+      - ".github/workflows/cloudflare-worker-check.yml"
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+jobs:
+  worker-check:
+    name: Validate Worker and D1 migration
+    runs-on: ubuntu-latest
+    defaults:
+      run:
+        working-directory: cloudflare-worker
+    steps:
+      - name: Checkout repository
+        uses: actions/checkout@v6
+
+      - name: Set up Node.js 22
+        uses: actions/setup-node@v4
+        with:
+          node-version: "22"
+
+      - name: Check Worker JavaScript syntax
+        run: node --check src/index.mjs
+
+      - name: Bundle Worker without deploying
+        run: npx --yes wrangler@latest deploy --dry-run --outdir /tmp/zeiyan-worker-dist
+
+      - name: Apply D1 migrations to local test database
+        run: npx --yes wrangler@latest d1 migrations apply zeiyan-db --local
+
