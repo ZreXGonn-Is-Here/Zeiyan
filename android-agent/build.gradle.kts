@@ -11,8 +11,8 @@ android {
         applicationId = "com.zeiyan.security"
         minSdk = 26
         targetSdk = 36
-        versionCode = 4
-        versionName = "0.3.1-dev"
+        versionCode = 5
+        versionName = "0.3.2-dev"
     }
 
     compileOptions {
@@ -57,8 +57,8 @@ val verifyZeiyanFeatureRegistry by tasks.registering {
             ),
             "server_enrollment" to listOf(
                 "MainActivity.kt" to "PENGATURAN SERVER",
-                "ServerSettingsActivity.kt" to "DAFTARKAN PERANGKAT",
-                "ServerSettingsActivity.kt" to "CABUT AKSES PERANGKAT"
+                "ServerSettingsActivity.kt" to "COBA HUBUNGKAN LAYANAN ONLINE",
+                "ServerSettingsActivity.kt" to "CABUT AKSES ONLINE"
             ),
             "source_code_analysis" to listOf(
                 "MainActivity.kt" to "ANALISIS KODE TERPILIH",
