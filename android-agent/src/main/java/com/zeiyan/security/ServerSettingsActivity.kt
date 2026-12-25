@@ -136,28 +136,29 @@ class ServerSettingsActivity : Activity() {
     private fun connect() {
         if (!connectButton.isEnabled) return
         connectButton.isEnabled = false
-        statusText.text = "MENGHUBUNGKAN • MEMBUAT SESI GUEST..."
+        statusText.text = "MENGHUBUNGKAN • MEMERIKSA SERVER..."
         executor.execute {
             val result = runCatching {
-                runOnUiThread { statusText.text = "MEMBUAT SESI GUEST..." }
+                runOnUiThread { statusText.text = "MEMERIKSA JALUR HTTP KE SERVER..." }
+                val health = try {
+                    ZeiyanBackendApi.health(this)
+                } catch (error: Exception) {
+                    throw IllegalStateException(
+                        "GAGAL MENJANGKAU ENDPOINT /health: " + connectionFailure(error),
+                        error
+                    )
+                }
+                runOnUiThread { statusText.text = "SERVER TERJANGKAU • MEMVALIDASI SESI GUEST..." }
                 try {
                     ZeiyanBackendApi.ensureGuestSession(this)
                 } catch (error: Exception) {
                     throw IllegalStateException(
-                        "GAGAL MEMBUAT SESI GUEST: " + connectionFailure(error),
-                        error
-                    )
-                }
-                runOnUiThread { statusText.text = "SESI GUEST SIAP • MEMERIKSA SERVER..." }
-                try {
-                    ZeiyanBackendApi.health(this)
-                } catch (error: Exception) {
-                    throw IllegalStateException(
-                        "SESI GUEST SUDAH DIBUAT, TETAPI PEMERIKSAAN SERVER GAGAL: " +
+                        "SERVER TERJANGKAU, TETAPI VALIDASI/PEMBUATAN SESI GUEST GAGAL: " +
                             connectionFailure(error),
                         error
                     )
                 }
+                health
             }
             runOnUiThread {
                 connectButton.isEnabled = true
