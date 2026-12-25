@@ -147,7 +147,7 @@ class PermissionCenterActivity : Activity() {
         disclaimer.addView(text("BATAS PEMERIKSAAN", 12f, accent, true), match())
         disclaimer.addView(space(5))
         disclaimer.addView(text(
-            "Pemindaian folder dibatasi maksimal $MAX_ITEMS item, $MAX_FILE_BYTES MiB per file, dan $MAX_TOTAL_BYTES MiB total data yang di-hash. File yang lebih besar atau tidak dapat dibaca akan dilewati. Folder privat aplikasi lain, partisi sistem, proses aktif, dan seluruh lalu lintas jaringan tetap berada di luar jangkauan aplikasi biasa.",
+            "Pemindaian folder dibatasi maksimal $MAX_ITEMS item, ${MAX_FILE_BYTES / (1024L * 1024L)} MiB per file, dan ${MAX_TOTAL_BYTES / (1024L * 1024L)} MiB total data yang di-hash. File yang lebih besar atau tidak dapat dibaca akan dilewati. Folder privat aplikasi lain, partisi sistem, proses aktif, dan seluruh lalu lintas jaringan tetap berada di luar jangkauan aplikasi biasa.",
             11f, muted
         ), match())
         page.addView(disclaimer, matchTop(10))
