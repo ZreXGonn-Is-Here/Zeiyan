@@ -135,7 +135,7 @@ class MainActivity : Activity() {
         page.addView(fileButton, matchWrapWithTop(8))
 
         val serverButton = actionButton(
-            "PENGATURAN SERVER",
+            "KONEKSI ONLINE (OPSIONAL)",
             surfaceAlt,
             primaryText
         )
@@ -203,7 +203,7 @@ class MainActivity : Activity() {
             startActivity(settingsIntent)
         }
         permissionCard.addView(appSettingsButton, matchWrap())
-        val serverAccessButton = actionButton("KELOLA PENDAFTARAN SERVER", surfaceAlt, primaryText)
+        val serverAccessButton = actionButton("KELOLA KONEKSI ONLINE", surfaceAlt, primaryText)
         serverAccessButton.setOnClickListener {
             startActivity(Intent(this, ServerSettingsActivity::class.java))
         }
