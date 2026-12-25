@@ -1,5 +1,6 @@
 const allowedTopLevel = new Set(["consent", "privacyNoticeVersion", "messages", "context"]);
 const allowedMessageKeys = new Set(["role", "content"]);
+const SUPPORTED_PRIVACY_NOTICE_VERSIONS = new Set(["2", "3"]);
 
 function plainObject(value) {
   return value !== null && typeof value === "object" && !Array.isArray(value);
@@ -7,16 +8,18 @@ function plainObject(value) {
 
 function cleanText(value, maxLength, field) {
   if (typeof value !== "string") throw new Error("invalid_" + field);
-  const clean = value.replace(/[\u0000-\u0008\u000b\u000c\u000e-\u001f\u007f]/g, "").trim();
+  const clean = value.replace(/[\\u0000-\\u0008\\u000b\\u000c\\u000e-\\u001f\\u007f]/g, "").trim();
   if (!clean || clean.length > maxLength) throw new Error("invalid_" + field);
   return clean;
 }
 
-export function normalizeChatRequest(body) {
+export function normalizeChatRequest(body, { providerFailoverEnabled = false } = {}) {
   if (!plainObject(body) || Object.keys(body).some((key) => !allowedTopLevel.has(key))) {
     throw new Error("invalid_chat_request");
   }
-  if (body.consent !== true || body.privacyNoticeVersion !== "2") {
+  if (body.consent !== true ||
+      !SUPPORTED_PRIVACY_NOTICE_VERSIONS.has(body.privacyNoticeVersion) ||
+      (providerFailoverEnabled && body.privacyNoticeVersion !== "3")) {
     throw new Error("explicit_chat_consent_required");
   }
   if (!Array.isArray(body.messages) || body.messages.length < 1 || body.messages.length > 12) {
