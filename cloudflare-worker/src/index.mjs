@@ -126,7 +126,7 @@ async function route(req,env) {
   if(method==="OPTIONS") return new Response(null,{status:204,headers:{allow:"GET, POST, DELETE, OPTIONS"}});
   if(method==="GET"&&path==="/health") return json({service:"zeiyan-security-api",status:"ok",stage:"cloudflare-worker",deviceEnrollment:true,guestAccess:true,guestSessionTtlDays:30,reportIngestion:true,deterministicAnalysis:true,sourceCodeAnalysis:true,aiEnabled:Boolean(env.GEMINI_API_KEY),aiProvider:env.GEMINI_API_KEY?"gemini":null,fileUploadEnabled:false});
   if(method==="POST"&&path==="/v1/guest"){
-    await limit(env,"guest",req.headers.get("cf-connecting-ip")||"unknown",8,3600000);
+    await limit(env,"guest",await digest(req.headers.get("cf-connecting-ip")||"unknown"),8,3600000);
     await env.DB.prepare("DELETE FROM devices WHERE auth_type='guest' AND expires_at IS NOT NULL AND expires_at<=?").bind(new Date().toISOString()).run();
     const b=await body(req,1024);if(Object.keys(b).length)throw Object.assign(new Error("invalid_guest_session_request"),{status:400});
     const active=await env.DB.prepare("SELECT COUNT(*) AS n FROM devices WHERE auth_type='guest' AND revoked_at IS NULL AND (expires_at IS NULL OR expires_at>?)").bind(new Date().toISOString()).first();
@@ -165,9 +165,9 @@ async function route(req,env) {
   if(method==="POST"&&path==="/v1/reports"){
     await limit(env,"report_write",device.id,20,900000);
     const scan=validScan(await body(req)), now=new Date(), id=uuid(), expires=new Date(now.getTime()+REPORT_TTL).toISOString();
+    await env.DB.prepare("DELETE FROM reports WHERE expires_at<=?").bind(now.toISOString()).run();
     const total=await env.DB.prepare("SELECT COUNT(*) AS n FROM reports").first();
     if(total.n>=10000)throw Object.assign(new Error("report_capacity_reached"),{status:503});
-    await env.DB.prepare("DELETE FROM reports WHERE expires_at<=?").bind(now.toISOString()).run();
     const count=await env.DB.prepare("SELECT COUNT(*) AS n FROM reports WHERE device_id=?").bind(device.id).first();
     if(count.n>=100){const oldest=await env.DB.prepare("SELECT id FROM reports WHERE device_id=? ORDER BY created_at ASC LIMIT 1").bind(device.id).first();if(oldest)await env.DB.prepare("DELETE FROM reports WHERE id=?").bind(oldest.id).run();}
     await env.DB.prepare("INSERT INTO reports(id,device_id,created_at,expires_at,scan_json) VALUES(?,?,?,?,?)").bind(id,device.id,now.toISOString(),expires,JSON.stringify(scan)).run();
