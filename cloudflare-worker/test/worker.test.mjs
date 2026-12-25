@@ -44,6 +44,7 @@ test("report validation rejects unknown fields and missing consent", () => {
 });
 
 test("rule analysis never emits a malware verdict", () => {
-  const result = analyze(validScan(scanRequest()).scan ?? {scannedAt:"2026-12-25T00:00:00.000Z",deviceFacts:{},findings:[]});
+  const normalized = validScan(scanRequest());
+  const result = analyze(normalized);
   assert.equal(result.malwareVerdict,"not_determined");
 });
