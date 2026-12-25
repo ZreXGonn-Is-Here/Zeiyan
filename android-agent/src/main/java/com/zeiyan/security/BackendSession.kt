@@ -290,13 +290,24 @@ object ZeiyanBackendApi {
         BackendSession.clear(context)
     }
 
+    private fun openApiConnection(baseUrl: String, path: String): HttpURLConnection {
+        val url = URL(baseUrl + path)
+        val host = url.host.lowercase(java.util.Locale.ROOT)
+        val localHost = host == "localhost" || host == "127.0.0.1"
+        val rawConnection = if (localHost) {
+            url.openConnection(Proxy.NO_PROXY)
+        } else {
+            url.openConnection()
+        }
+        return rawConnection as HttpURLConnection
+    }
+
     private fun getJson(baseUrl: String, path: String, token: String? = null): JSONObject {
-        val connection = (URL(baseUrl + path).openConnection(Proxy.NO_PROXY) as HttpURLConnection).apply {
+        val connection = openApiConnection(baseUrl, path).apply {
             requestMethod = "GET"
             connectTimeout = 8_000
             readTimeout = 8_000
             useCaches = false
-            setRequestProperty("Connection", "close")
             setRequestProperty("Accept", "application/json")
             if (token != null) setRequestProperty("Authorization", "Bearer $token")
         }
@@ -332,13 +343,12 @@ object ZeiyanBackendApi {
         token: String?,
         readTimeoutMs: Int = 20_000
     ): JSONObject {
-        val connection = (URL(baseUrl + path).openConnection(Proxy.NO_PROXY) as HttpURLConnection).apply {
+        val connection = openApiConnection(baseUrl, path).apply {
             requestMethod = "POST"
-            connectTimeout = 8_000
+            connectTimeout = 10_000
             readTimeout = readTimeoutMs.coerceIn(5_000, 75_000)
             doOutput = true
             useCaches = false
-            setRequestProperty("Connection", "close")
             setRequestProperty("Accept", "application/json")
             setRequestProperty("Content-Type", "application/json; charset=utf-8")
             if (token != null) setRequestProperty("Authorization", "Bearer $token")
