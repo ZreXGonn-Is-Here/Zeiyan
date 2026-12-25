@@ -11,8 +11,8 @@ android {
         applicationId = "com.zeiyan.security"
         minSdk = 26
         targetSdk = 36
-        versionCode = 5
-        versionName = "0.3.2-dev"
+        versionCode = 6
+        versionName = "0.3.3-dev"
     }
 
     compileOptions {
@@ -53,7 +53,8 @@ val verifyZeiyanFeatureRegistry by tasks.registering {
             "apk_result_to_dashboard" to listOf("FileInspectorActivity.kt" to "KIRIM HASIL KE DASHBOARD"),
             "permission_and_app_settings" to listOf(
                 "MainActivity.kt" to "PUSAT PERIZINAN & AKSES",
-                "MainActivity.kt" to "BUKA INFO & IZIN APLIKASI"
+                "MainActivity.kt" to "BUKA PUSAT PERIZINAN",
+                "PermissionCenterActivity.kt" to "PILIH FOLDER UNTUK DIPERIKSA"
             ),
             "server_enrollment" to listOf(
                 "MainActivity.kt" to "KONEKSI ONLINE (OPSIONAL)",
@@ -109,7 +110,7 @@ val verifyZeiyanFeatureRegistry by tasks.registering {
         }
 
         val manifest = file("src/main/AndroidManifest.xml").readText()
-        listOf("FileInspectorActivity", "ServerSettingsActivity", "SourceCodeAnalyzerActivity").forEach { activity ->
+        listOf("FileInspectorActivity", "ServerSettingsActivity", "SourceCodeAnalyzerActivity", "PermissionCenterActivity").forEach { activity ->
             if (!manifest.contains(".$activity")) errors += "Activity $activity belum terdaftar di AndroidManifest.xml"
         }
 
