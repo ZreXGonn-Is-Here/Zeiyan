@@ -209,7 +209,7 @@ class MainActivity : Activity() {
         page.addView(space(12))
         page.addView(
             label(
-                "ZEIYAN 0.3.3-dev • LOCAL + SERVER PREVIEW • Tidak ada jaminan deteksi 100%.",
+                "ZEIYAN 0.3.4-dev • LOCAL + SERVER PREVIEW • Tidak ada jaminan deteksi 100%.",
                 11f,
                 mutedText
             ),
