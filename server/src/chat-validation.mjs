@@ -8,7 +8,7 @@ function plainObject(value) {
 
 function cleanText(value, maxLength, field) {
   if (typeof value !== "string") throw new Error("invalid_" + field);
-  const clean = value.replace(/[\\u0000-\\u0008\\u000b\\u000c\\u000e-\\u001f\\u007f]/g, "").trim();
+  const clean = value.replace(/[\u0000-\u0008\u000b\u000c\u000e-\u001f\u007f]/g, "").trim();
   if (!clean || clean.length > maxLength) throw new Error("invalid_" + field);
   return clean;
 }
