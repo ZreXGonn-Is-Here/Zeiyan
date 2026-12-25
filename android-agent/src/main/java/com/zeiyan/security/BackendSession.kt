@@ -96,10 +96,8 @@ object ZeiyanBackendApi {
     }
 
     /** Creates an anonymous, expiring server session only when an online feature is requested. */
-    fun ensureGuestSession(context: Context): String {
-        val token = ensureDeviceToken(context)
-        return BackendSession.token(context)?.let { "Akses online siap." }
-            ?: error("Sesi online gagal disimpan.")
+    fun ensureGuestSession(context: Context) {
+        ensureDeviceToken(context)
     }
 
     private fun ensureDeviceToken(context: Context): String {
