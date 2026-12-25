@@ -34,6 +34,9 @@ jobs:
       - name: Check Worker JavaScript syntax
         run: node --check src/index.mjs
 
+      - name: Run Worker unit tests
+        run: node --test test/*.test.mjs
+
       - name: Bundle Worker without deploying
         run: npx --yes wrangler@latest deploy --dry-run --outdir /tmp/zeiyan-worker-dist
 
