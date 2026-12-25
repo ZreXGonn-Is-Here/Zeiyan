@@ -7,6 +7,7 @@ import android.util.Base64
 import org.json.JSONObject
 import java.io.ByteArrayOutputStream
 import java.net.HttpURLConnection
+import java.net.Proxy
 import java.net.URI
 import java.net.URL
 import java.nio.charset.StandardCharsets
@@ -290,10 +291,12 @@ object ZeiyanBackendApi {
     }
 
     private fun getJson(baseUrl: String, path: String, token: String? = null): JSONObject {
-        val connection = (URL(baseUrl + path).openConnection() as HttpURLConnection).apply {
+        val connection = (URL(baseUrl + path).openConnection(Proxy.NO_PROXY) as HttpURLConnection).apply {
             requestMethod = "GET"
             connectTimeout = 8_000
             readTimeout = 8_000
+            useCaches = false
+            setRequestProperty("Connection", "close")
             setRequestProperty("Accept", "application/json")
             if (token != null) setRequestProperty("Authorization", "Bearer $token")
         }
@@ -329,11 +332,13 @@ object ZeiyanBackendApi {
         token: String?,
         readTimeoutMs: Int = 20_000
     ): JSONObject {
-        val connection = (URL(baseUrl + path).openConnection() as HttpURLConnection).apply {
+        val connection = (URL(baseUrl + path).openConnection(Proxy.NO_PROXY) as HttpURLConnection).apply {
             requestMethod = "POST"
-            connectTimeout = 10_000
+            connectTimeout = 8_000
             readTimeout = readTimeoutMs.coerceIn(5_000, 75_000)
             doOutput = true
+            useCaches = false
+            setRequestProperty("Connection", "close")
             setRequestProperty("Accept", "application/json")
             setRequestProperty("Content-Type", "application/json; charset=utf-8")
             if (token != null) setRequestProperty("Authorization", "Bearer $token")
