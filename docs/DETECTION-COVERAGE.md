@@ -13,7 +13,10 @@ Dokumen ini menjelaskan fitur yang sudah tersedia pada preview Android/server da
 | Inventaris aplikasi peluncur | PackageManager dengan filter MAIN/LAUNCHER | Hanya aplikasi yang terlihat melalui filter ini, bukan seluruh paket |
 | Izin sensitif | Metadata izin dan status grant pada paket yang terlihat | Membantu audit izin; izin sensitif tidak membuktikan aplikasi berbahaya |
 | File yang dipilih | Android Storage Access Framework + SHA-256 lokal, maksimum 100 MiB | Menghasilkan sidik jari digital; belum dicocokkan dengan database ancaman |
+| Folder yang dipilih pengguna | Android Storage Access Framework dengan izin baca persisten; pemindaian rekursif maksimal 1.500 item, 32 MiB/file dan 256 MiB total | Inventaris, SHA-256 lokal, dan tipe file untuk ditinjau; tidak mengakses folder privat aplikasi lain atau area sistem |
 | Laporan lokal | Berbagi ringkasan teks setelah pengguna menekan tombol | Pengguna memilih sendiri tujuan berbagi |
+
+Folder hanya dipindai setelah pengguna memilihnya melalui pemilih folder Android. ZEIYAN tidak meminta MANAGE_EXTERNAL_STORAGE / All files access; file tidak diunggah atau dijalankan. File yang melewati batas atau tidak dapat dibaca akan dilewati. Hash belum dicocokkan dengan threat-intelligence feed.
 
 ## Analisis kode statis melalui server
 
