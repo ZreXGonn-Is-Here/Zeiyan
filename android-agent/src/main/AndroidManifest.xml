@@ -21,6 +21,7 @@
         android:usesCleartextTraffic="false"
         android:networkSecurityConfig="@xml/network_security_config">
 
+        <activity android:name=".PermissionCenterActivity" android:exported="false" />
         <activity android:name=".FileInspectorActivity" android:exported="false" />
         <activity android:name=".ServerSettingsActivity" android:exported="false" />
         <activity android:name=".SourceCodeAnalyzerActivity" android:exported="false" />
