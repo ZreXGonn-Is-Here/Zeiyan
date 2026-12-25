@@ -85,6 +85,7 @@ function requireDevice(req, res, next) {
 }
 
 app.get("/health", (_req, res) => {
+  const aiStatus = getAiProviderStatus();
   res.status(200).json({
     service: "zeiyan-security-api",
     status: "ok",
@@ -93,8 +94,10 @@ app.get("/health", (_req, res) => {
     reportIngestion: true,
     deterministicAnalysis: true,
     sourceCodeAnalysis: true,
-    aiEnabled: getAiProviderStatus().enabled,
-    aiProvider: getAiProviderStatus().provider,
+    aiEnabled: aiStatus.enabled,
+    aiProvider: aiStatus.provider,
+    aiConfiguredProviders: aiStatus.providers,
+    aiProviderFailover: aiStatus.failoverEnabled,
     fileUploadEnabled: false
   });
 });
@@ -319,7 +322,10 @@ app.post("/v1/analyst/plan", requireDevice, (req, res) => {
 app.post("/v1/chat", requireDevice, chatLimiter, async (req, res) => {
   let request;
   try {
-    request = normalizeChatRequest(req.body);
+    const aiStatus = getAiProviderStatus();
+    request = normalizeChatRequest(req.body, {
+      providerFailoverEnabled: aiStatus.failoverEnabled
+    });
   } catch (error) {
     const clientErrors = new Set([
       "invalid_chat_request",
@@ -344,25 +350,56 @@ app.post("/v1/chat", requireDevice, chatLimiter, async (req, res) => {
 
   try {
     const result = await generateAiChatReply(request);
+    res.set("Cache-Control", "no-store");
     return res.status(200).json({
       reply: result.reply,
       provider: result.provider,
       model: result.model,
+      attempts: result.attempts,
+      fallbackUsed: result.fallbackUsed,
       stored: false,
       notice: "Chat is not stored by the ZEIYAN server. Provider-side data handling follows the provider account settings."
     });
   } catch (error) {
     const code = error?.code || "ai_provider_request_failed";
-    if (code === "ai_provider_not_configured") {
-      return res.status(503).json({ error: code });
+    const statusByCode = {
+      ai_provider_not_configured: 503,
+      ai_provider_timeout: 504,
+      ai_provider_rate_limited: 503,
+      ai_provider_temporarily_unavailable: 503,
+      ai_provider_unreachable: 503,
+      ai_provider_content_blocked: 422,
+      ai_provider_auth_failed: 502,
+      ai_provider_model_unavailable: 502,
+      ai_provider_bad_request: 502,
+      ai_provider_invalid_response: 502,
+      ai_provider_empty_response: 502,
+      ai_provider_request_failed: 502
+    };
+    const status = statusByCode[code] || 502;
+    if (Number.isFinite(error?.retryAfterMs) && error.retryAfterMs > 0) {
+      res.set("Retry-After", String(Math.max(1, Math.ceil(error.retryAfterMs / 1000))));
     }
-    if (code === "ai_provider_timeout") {
-      return res.status(504).json({ error: code });
-    }
-    if (code === "ai_provider_rate_limited") {
-      return res.status(503).json({ error: code });
-    }
-    return res.status(502).json({ error: "ai_provider_unavailable" });
+    res.set("Cache-Control", "no-store");
+    return res.status(status).json({
+      error: code,
+      provider: error?.provider || null,
+      retryable: error?.retryable === true,
+      fallbackAttempted: error?.fallbackAttempted === true,
+      notice: code === "ai_provider_temporarily_unavailable"
+        ? "Penyedia AI sedang sibuk atau mengalami gangguan sementara. Coba lagi nanti; mode lokal tetap tersedia."
+        : code === "ai_provider_rate_limited"
+          ? "Batas permintaan penyedia AI tercapai. Tunggu sebelum mencoba lagi."
+          : code === "ai_provider_timeout"
+            ? "Penyedia AI tidak merespons dalam batas waktu."
+            : code === "ai_provider_auth_failed"
+              ? "Autentikasi penyedia AI gagal. Periksa konfigurasi server."
+              : code === "ai_provider_model_unavailable"
+                ? "Model AI yang dikonfigurasi tidak tersedia."
+                : code === "ai_provider_content_blocked"
+                  ? "Permintaan ditolak oleh kebijakan keselamatan penyedia AI."
+                  : "Penyedia AI belum dapat memproses permintaan."
+    });
   }
 });
 
