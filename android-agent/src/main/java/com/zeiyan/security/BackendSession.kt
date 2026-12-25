@@ -107,12 +107,36 @@ object ZeiyanBackendApi {
         }
         val payload = JSONObject()
             .put("consent", true)
-            .put("privacyNoticeVersion", "2")
+            .put("privacyNoticeVersion", "3")
             .put("messages", history)
         if (securityContext.isNotBlank()) {
             payload.put("context", securityContext.take(8000))
         }
-        return postJson(baseUrl, "/v1/chat", payload, token, readTimeoutMs = 70_000)
+        return try {
+            postJson(baseUrl, "/v1/chat", payload, token, readTimeoutMs = 70_000)
+        } catch (error: IllegalStateException) {
+            val raw = error.message.orEmpty()
+            val friendly = when {
+                raw.contains("ai_provider_temporarily_unavailable") ->
+                    "Penyedia AI sedang sibuk atau mengalami gangguan sementara. Coba lagi nanti."
+                raw.contains("ai_provider_rate_limited") ->
+                    "Batas permintaan AI tercapai. Tunggu sebentar sebelum mencoba lagi."
+                raw.contains("ai_provider_timeout") ->
+                    "Penyedia AI terlalu lama merespons. Coba lagi nanti."
+                raw.contains("ai_provider_unreachable") ->
+                    "Server tidak dapat menjangkau penyedia AI. Periksa koneksi server."
+                raw.contains("ai_provider_auth_failed") ->
+                    "Autentikasi penyedia AI gagal. Operator server perlu memeriksa konfigurasi."
+                raw.contains("ai_provider_model_unavailable") ->
+                    "Model AI yang dipilih tidak tersedia. Operator server perlu memeriksa nama model."
+                raw.contains("ai_provider_content_blocked") ->
+                    "Permintaan tidak dapat dijawab karena kebijakan keselamatan penyedia AI."
+                raw.contains("chat_rate_limited") ->
+                    "Terlalu banyak pesan dikirim dalam waktu singkat. Tunggu sebelum mencoba lagi."
+                else -> raw.ifBlank { "AI online belum dapat digunakan." }
+            }
+            throw IllegalStateException(friendly, error)
+        }
     }
     fun normalizeBaseUrl(raw: String): String {
         val candidate = raw.trim().trimEnd('/')
