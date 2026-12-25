@@ -95,6 +95,11 @@ test("guest API issues a limited session, authenticates it, and supports revocat
   assert.ok(Date.parse(session.device.expiresAt) > Date.now());
 
   const authorization = { authorization: "Bearer " + session.accessToken };
+  const sessionStatus = await fetch(baseUrl + "/v1/device/session", { headers: authorization });
+  assert.equal(sessionStatus.status, 200);
+  const activeDevice = (await sessionStatus.json()).device;
+  assert.equal(activeDevice.authType, "guest");
+  assert.equal(activeDevice.expiresAt, session.device.expiresAt);
   const reports = await fetch(baseUrl + "/v1/reports", { headers: authorization });
   assert.equal(reports.status, 200);
   assert.deepEqual((await reports.json()).reports, []);
@@ -108,4 +113,6 @@ test("guest API issues a limited session, authenticates it, and supports revocat
 
   const denied = await fetch(baseUrl + "/v1/reports", { headers: authorization });
   assert.equal(denied.status, 401);
+  const expiredSessionStatus = await fetch(baseUrl + "/v1/device/session", { headers: authorization });
+  assert.equal(expiredSessionStatus.status, 401);
 });
