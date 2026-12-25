@@ -215,10 +215,10 @@ class ServerSettingsActivity : Activity() {
         revokeButton.isEnabled = BackendSession.hasSession(this)
         if (!::statusText.isInitialized || !statusText.text.isNullOrBlank()) return
         statusText.text = if (BackendSession.hasSession(this)) {
-            "SESI GUEST TERSIMPAN\nServer: " + BackendSession.baseUrl(this) +
-                "\nPilih COBA HUBUNGKAN untuk memeriksa layanan."
+            "SESI GUEST TERSIMPAN • BERLAKU HINGGA KEDALUWARSA\nServer: " + BackendSession.baseUrl(this) +
+                "\nAkses tersimpan di perangkat. ZEIYAN akan memvalidasi sesi otomatis saat fitur online digunakan. Tombol di bawah hanya untuk tes koneksi."
         } else {
-            "BELUM TERHUBUNG\nTidak perlu mendaftar. Akses online dibuat otomatis saat fitur online digunakan."
+            "BELUM ADA SESI TERSIMPAN\nTidak perlu mendaftar. ZEIYAN akan membuat sesi Guest otomatis saat fitur online digunakan."
         }
     }
 
