@@ -56,6 +56,10 @@ object BackendSession {
 
     fun hasSession(context: Context): Boolean = token(context) != null
 
+    fun setBaseUrl(context: Context, baseUrl: String) {
+        prefs(context).edit().putString(BASE_URL, baseUrl).apply()
+    }
+
     fun clear(context: Context) {
         prefs(context).edit().remove(TOKEN_IV).remove(TOKEN_VALUE).apply()
     }
@@ -91,10 +95,46 @@ object ZeiyanBackendApi {
         return getJson(baseUrl, "/health")
     }
 
+    /** Creates an anonymous, expiring server session only when an online feature is requested. */
+    fun ensureGuestSession(context: Context): String {
+        val token = ensureDeviceToken(context)
+        return BackendSession.token(context)?.let { "Akses online siap." }
+            ?: error("Sesi online gagal disimpan.")
+    }
+
+    private fun ensureDeviceToken(context: Context): String {
+        BackendSession.token(context)?.let { return it }
+        val baseUrl = normalizeBaseUrl(BackendSession.baseUrl(context))
+        val response = postJson(baseUrl, "/v1/guest", JSONObject(), null, readTimeoutMs = 15_000)
+        val token = response.optString("accessToken")
+        require(token.length >= 40) { "Server tidak memberikan sesi Guest yang valid." }
+        BackendSession.save(context, baseUrl, token)
+        return token
+    }
+
+    private fun authenticatedPost(
+        context: Context,
+        path: String,
+        payload: JSONObject,
+        readTimeoutMs: Int = 20_000
+    ): JSONObject {
+        val baseUrl = normalizeBaseUrl(BackendSession.baseUrl(context))
+        val token = ensureDeviceToken(context)
+        return try {
+            postJson(baseUrl, path, payload, token, readTimeoutMs)
+        } catch (error: IllegalStateException) {
+            val message = error.message.orEmpty()
+            val expired = message.contains("invalid_or_revoked_device_token") ||
+                message.contains("device_authentication_required")
+            if (!expired) throw error
+            BackendSession.clear(context)
+            val replacement = ensureDeviceToken(context)
+            postJson(baseUrl, path, payload, replacement, readTimeoutMs)
+        }
+    }
+
     fun chat(context: Context, messages: List<ZeiyanChatTurn>, securityContext: String): JSONObject {
         require(messages.isNotEmpty() && messages.size <= 12) { "Riwayat chat tidak valid." }
-        val token = BackendSession.token(context) ?: error("Perangkat belum terdaftar ke server.")
-        val baseUrl = normalizeBaseUrl(BackendSession.baseUrl(context))
         val history = org.json.JSONArray()
         messages.forEach { turn ->
             require(turn.role == "user" || turn.role == "assistant") { "Peran chat tidak valid." }
@@ -113,7 +153,7 @@ object ZeiyanBackendApi {
             payload.put("context", securityContext.take(8000))
         }
         return try {
-            postJson(baseUrl, "/v1/chat", payload, token, readTimeoutMs = 70_000)
+            authenticatedPost(context, "/v1/chat", payload, readTimeoutMs = 70_000)
         } catch (error: IllegalStateException) {
             val raw = error.message.orEmpty()
             val friendly = when {
@@ -168,20 +208,15 @@ object ZeiyanBackendApi {
     }
 
     fun analyzeSource(context: Context, sourceType: String, sourceCode: String): JSONObject {
-        val token = BackendSession.token(context) ?: error("Perangkat belum terdaftar ke server.")
-        val baseUrl = normalizeBaseUrl(BackendSession.baseUrl(context))
         val payload = JSONObject()
             .put("consent", true)
             .put("privacyNoticeVersion", "1")
             .put("sourceType", sourceType)
             .put("sourceCode", sourceCode)
-        return postJson(baseUrl, "/v1/analyze-code", payload, token)
+        return authenticatedPost(context, "/v1/analyze-code", payload)
     }
 
     fun submitScanReport(context: Context, report: ScanReport): JSONObject {
-        val token = BackendSession.token(context) ?: error("Perangkat belum terdaftar ke server.")
-        val baseUrl = normalizeBaseUrl(BackendSession.baseUrl(context))
-
         val deviceFacts = JSONObject()
             .put("androidVersion", report.androidVersion)
             .put("apiLevel", report.apiLevel)
@@ -226,9 +261,9 @@ object ZeiyanBackendApi {
             .put("privacyNoticeVersion", "1")
             .put("scan", scan)
 
-        val analysisResponse = postJson(baseUrl, "/v1/analyze", payload, token)
-        val analystResponse = postJson(baseUrl, "/v1/analyst/plan", payload, token)
-        val storedResponse = postJson(baseUrl, "/v1/reports", payload, token)
+        val analysisResponse = authenticatedPost(context, "/v1/analyze", payload)
+        val analystResponse = authenticatedPost(context, "/v1/analyst/plan", payload)
+        val storedResponse = authenticatedPost(context, "/v1/reports", payload)
         return JSONObject()
             .put("analysis", analysisResponse.optJSONObject("analysis") ?: JSONObject())
             .put("analystPlan", analystResponse.optJSONObject("plan") ?: JSONObject())
