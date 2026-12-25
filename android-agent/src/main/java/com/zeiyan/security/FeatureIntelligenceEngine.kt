@@ -64,11 +64,11 @@ object FeatureIntelligenceEngine {
             name = "Pusat perizinan dan akses",
             availability = FeatureAvailability.AVAILABLE,
             location = "Kartu PUSAT PERIZINAN & AKSES di halaman utama",
-            entryPoint = "BUKA INFO & IZIN APLIKASI",
-            steps = listOf("Gulir ke kartu PUSAT PERIZINAN & AKSES.", "Baca status akses yang dijelaskan di kartu.", "Untuk melihat halaman info aplikasi Android, tekan BUKA INFO & IZIN APLIKASI."),
-            prerequisites = "Tidak memerlukan izin baru.",
-            boundaries = "Kartu menjelaskan izin yang digunakan aplikasi saat ini. Usage Access, Accessibility, VPN, lokasi, kamera, mikrofon, dan kontak belum diminta oleh versi ini.",
-            assistantGuidance = "Jangan menyuruh pengguna mengaktifkan izin yang belum dipakai. Untuk meninjau izin Android, arahkan ke PUSAT PERIZINAN & AKSES > BUKA INFO & IZIN APLIKASI."
+            entryPoint = "BUKA PUSAT PERIZINAN → PILIH FOLDER UNTUK DIPERIKSA",
+            steps = listOf("Di halaman utama, tekan BUKA PUSAT PERIZINAN.", "Baca status inventaris aplikasi dan batas akses Android.", "Tekan PILIH FOLDER UNTUK DIPERIKSA lalu pilih folder melalui pemilih sistem Android.", "Tekan PINDAI FOLDER TERPILIH untuk menghitung SHA-256 dan meninjau tipe file secara lokal.", "Gunakan CABUT AKSES FOLDER untuk menghapus izin baca yang tersimpan."),
+            prerequisites = "Folder dipilih secara langsung melalui Android Storage Access Framework. Tidak perlu mengaktifkan All files access atau Usage Access.",
+            boundaries = "Izin baca persisten hanya berlaku untuk folder yang dipilih. Pemindaian dibatasi 1.500 item, 32 MiB per file, dan 256 MiB total data. Hash bukan verdict malware dan belum dicocokkan dengan threat-intelligence feed. Direktori privat aplikasi lain dan area sistem tetap tidak dapat dibaca.",
+            assistantGuidance = "Arahkan pengguna ke BUKA PUSAT PERIZINAN > PILIH FOLDER UNTUK DIPERIKSA > PINDAI FOLDER TERPILIH. Jangan meminta All files access, Usage Access, atau Accessibility karena belum dibutuhkan. Jelaskan bahwa pemeriksaan folder hanya menghasilkan inventaris dan hash lokal, bukan verdict malware."
         ),
         ZeiyanFeature(
             id = "server_enrollment",
