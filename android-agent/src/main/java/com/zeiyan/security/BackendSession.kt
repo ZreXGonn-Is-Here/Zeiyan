@@ -346,9 +346,11 @@ object ZeiyanBackendApi {
         token: String?,
         readTimeoutMs: Int = 20_000
     ): JSONObject {
+        val requestBytes = payload.toString().toByteArray(StandardCharsets.UTF_8)
         val connection = openApiConnection(baseUrl, path).apply {
             requestMethod = "POST"
             connectTimeout = 10_000
+            setFixedLengthStreamingMode(requestBytes.size)
             readTimeout = readTimeoutMs.coerceIn(5_000, 75_000)
             doOutput = true
             useCaches = false
@@ -362,7 +364,8 @@ object ZeiyanBackendApi {
 
         try {
             connection.outputStream.use { output ->
-                output.write(payload.toString().toByteArray(StandardCharsets.UTF_8))
+                output.write(requestBytes)
+                output.flush()
             }
             val status = connection.responseCode
             val input = if (status in 200..299) connection.inputStream else connection.errorStream
