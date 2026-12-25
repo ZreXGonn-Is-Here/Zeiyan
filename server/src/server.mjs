@@ -95,7 +95,7 @@ function requireDevice(req, res, next) {
         isDeviceActive(item) && safeDigestEqual(item.tokenDigest, tokenHash)
       );
       if (!device) return res.status(401).json({ error: "invalid_or_revoked_device_token" });
-      req.device = { id: device.id, label: device.label };
+      req.device = { id: device.id, label: device.label, authType: device.authType || "managed", expiresAt: device.expiresAt || null };
       next();
     })
     .catch(next);
@@ -322,6 +322,11 @@ app.delete("/v1/reports/:reportId", requireDevice, async (req, res, next) => {
   } catch (error) {
     next(error);
   }
+});
+
+app.get("/v1/device/session", requireDevice, (req, res) => {
+  res.set("Cache-Control", "no-store");
+  return res.json({ device: req.device });
 });
 
 app.post("/v1/device/revoke", requireDevice, async (req, res, next) => {
