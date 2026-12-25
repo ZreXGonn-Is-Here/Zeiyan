@@ -139,8 +139,23 @@ class ServerSettingsActivity : Activity() {
         statusText.text = "MENGHUBUNGKAN • MEMBUAT SESI GUEST..."
         executor.execute {
             val result = runCatching {
-                ZeiyanBackendApi.ensureGuestSession(this)
-                ZeiyanBackendApi.health(this)
+                try {
+                    ZeiyanBackendApi.ensureGuestSession(this)
+                } catch (error: Exception) {
+                    throw IllegalStateException(
+                        "GAGAL MEMBUAT SESI GUEST: " + connectionFailure(error),
+                        error
+                    )
+                }
+                try {
+                    ZeiyanBackendApi.health(this)
+                } catch (error: Exception) {
+                    throw IllegalStateException(
+                        "SESI GUEST SUDAH DIBUAT, TETAPI PEMERIKSAAN SERVER GAGAL: " +
+                            connectionFailure(error),
+                        error
+                    )
+                }
             }
             runOnUiThread {
                 connectButton.isEnabled = true
@@ -150,13 +165,25 @@ class ServerSettingsActivity : Activity() {
                         "BELUM TERHUBUNG • " + (result.exceptionOrNull()?.message ?: "Server tidak dapat dijangkau.") +
                             "\nPemindaian lokal tetap tersedia."
                     health?.optBoolean("aiEnabled", false) == true ->
-                        "TERHUBUNG • SESI GUEST AKTIF\nAI online terkonfigurasi di server. Persetujuan tetap diminta saat chat dikirim."
+                        "TERHUBUNG • SESI GUEST AKTIF\\nAI online terkonfigurasi di server. Persetujuan tetap diminta saat chat dikirim."
                     else ->
-                        "TERHUBUNG • SESI GUEST AKTIF\nProvider AI online belum dikonfigurasi. Pemindaian dan asisten lokal tetap tersedia."
+                        "TERHUBUNG • SESI GUEST AKTIF\\nProvider AI online belum dikonfigurasi. Pemindaian dan asisten lokal tetap tersedia."
                 }
                 renderStatus()
             }
         }
+    }
+
+    private fun connectionFailure(error: Throwable): String {
+        val root = generateSequence(error) { it.cause }.last()
+        val detail = when (root) {
+            is java.net.SocketTimeoutException -> "waktu koneksi habis"
+            is java.net.ConnectException -> "koneksi ditolak; pastikan server aktif"
+            is java.net.UnknownHostException -> "alamat server tidak ditemukan"
+            is SecurityException -> "akses jaringan ditolak Android"
+            else -> root.message?.takeIf { it.isNotBlank() } ?: "kesalahan jaringan tidak dikenal"
+        }
+        return "$detail (${root.javaClass.simpleName})"
     }
 
     private fun revoke() {
