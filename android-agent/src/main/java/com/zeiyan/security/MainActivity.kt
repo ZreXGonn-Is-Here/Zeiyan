@@ -695,7 +695,7 @@ class MainActivity : Activity() {
         panel.addView(space(7))
         panel.addView(
             label(
-                "Tanpa persetujuan online, chat tetap lokal. Saat dicentang, pertanyaan dan ringkasan keamanan dikirim ke server serta penyedia AI. APK/file mentah, source code, daftar paket, dan hash tidak dimasukkan ke konteks. Token autentikasi hanya dikirim ke server melalui header dan tidak diteruskan ke provider AI. Endpoint ZEIYAN tidak menyimpan riwayat chat; kebijakan penyedia tetap berlaku. Jangan kirim sandi, OTP, atau data pribadi.",
+                "Tanpa persetujuan online, chat tetap lokal. Saat dicentang, pertanyaan dan ringkasan keamanan dikirim ke server serta penyedia AI. APK/file mentah, source code, daftar paket, dan hash tidak dimasukkan ke konteks. Token autentikasi hanya dikirim ke server melalui header dan tidak diteruskan ke provider AI. Endpoint ZEIYAN tidak menyimpan riwayat chat; kebijakan penyedia tetap berlaku. Operator server dapat mengaktifkan failover; jika aktif, pertanyaan dan ringkasan keamanan dapat diteruskan ke penyedia AI cadangan yang dikonfigurasi. Jangan kirim sandi, OTP, atau data pribadi.",
                 10f,
                 mutedText
             ),
@@ -727,7 +727,8 @@ class MainActivity : Activity() {
                                 result.isFailure -> "SERVER TIDAK TERJANGKAU"
                                 health?.optBoolean("aiEnabled", false) == true -> {
                                     val provider = health.optString("aiProvider", "cloud").uppercase(java.util.Locale.ROOT)
-                                    "$provider TERKONFIGURASI • SIAP DITES"
+                                    val failover = if (health.optBoolean("aiProviderFailover", false)) " • FAILOVER AKTIF" else ""
+                                    "$provider TERKONFIGURASI$failover • SIAP DITES"
                                 }
                                 else -> "PROVIDER AI BELUM DIKONFIGURASI"
                             }
