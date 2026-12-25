@@ -9,6 +9,7 @@ import { buildAnalystPlan } from "./analyst.mjs";
 import { normalizeChatRequest } from "./chat-validation.mjs";
 import { generateAiChatReply, getAiProviderStatus, isAiProviderConfigured } from "./ai-chat.mjs";
 import { analyzeSourceCodeRequest } from "./code-analyzer.mjs";
+import { createGuestSession, GUEST_SESSION_TTL_DAYS, isDeviceActive, MAX_ACTIVE_GUEST_SESSIONS } from "./guest-session.mjs";
 
 const app = express();
 const port = Number(process.env.PORT || 8787);
@@ -27,6 +28,14 @@ app.use(rateLimit({
   legacyHeaders: false
 }));
 
+const guestSessionLimiter = rateLimit({
+  windowMs: 60 * 60_000,
+  limit: 8,
+  standardHeaders: "draft-8",
+  legacyHeaders: false,
+  message: { error: "guest_session_rate_limited" }
+});
+
 const enrollmentLimiter = rateLimit({
   windowMs: 15 * 60_000,
   limit: 5,
@@ -41,6 +50,14 @@ const codeAnalysisLimiter = rateLimit({
   standardHeaders: "draft-8",
   legacyHeaders: false,
   message: { error: "code_analysis_rate_limited" }
+});
+
+const chatIpLimiter = rateLimit({
+  windowMs: 15 * 60_000,
+  limit: 40,
+  standardHeaders: "draft-8",
+  legacyHeaders: false,
+  message: { error: "chat_ip_rate_limited" }
 });
 
 const chatLimiter = rateLimit({
@@ -75,7 +92,7 @@ function requireDevice(req, res, next) {
   readStore()
     .then((store) => {
       const device = store.devices.find((item) =>
-        item.revokedAt === null && safeDigestEqual(item.tokenDigest, tokenHash)
+        isDeviceActive(item) && safeDigestEqual(item.tokenDigest, tokenHash)
       );
       if (!device) return res.status(401).json({ error: "invalid_or_revoked_device_token" });
       req.device = { id: device.id, label: device.label };
@@ -91,6 +108,8 @@ app.get("/health", (_req, res) => {
     status: "ok",
     stage: "prototype",
     deviceEnrollment: true,
+    guestAccess: true,
+    guestSessionTtlDays: GUEST_SESSION_TTL_DAYS,
     reportIngestion: true,
     deterministicAnalysis: true,
     sourceCodeAnalysis: true,
@@ -100,6 +119,45 @@ app.get("/health", (_req, res) => {
     aiProviderFailover: aiStatus.failoverEnabled,
     fileUploadEnabled: false
   });
+});
+
+app.post("/v1/guest", guestSessionLimiter, async (req, res, next) => {
+  try {
+    const body = req.body ?? {};
+    if (!body || typeof body !== "object" || Array.isArray(body) || Object.keys(body).length !== 0) {
+      return res.status(400).json({ error: "invalid_guest_session_request" });
+    }
+
+    const session = await updateStore((store) => {
+      const activeGuests = store.devices.filter((item) =>
+        item.authType === "guest" && isDeviceActive(item)
+      ).length;
+      if (activeGuests >= MAX_ACTIVE_GUEST_SESSIONS) return null;
+
+      const created = createGuestSession();
+      store.devices.push(created.device);
+      return created;
+    });
+
+    if (!session) {
+      return res.status(503).json({ error: "guest_session_capacity_reached" });
+    }
+
+    res.set("Cache-Control", "no-store");
+    return res.status(201).json({
+      device: {
+        id: session.device.id,
+        label: session.device.label,
+        authType: session.device.authType,
+        expiresAt: session.device.expiresAt
+      },
+      accessToken: session.accessToken,
+      tokenType: "Bearer",
+      notice: "Guest session created. The token is shown once and must be stored securely."
+    });
+  } catch (error) {
+    next(error);
+  }
 });
 
 app.post("/v1/enroll", enrollmentLimiter, async (req, res, next) => {
@@ -319,7 +377,7 @@ app.post("/v1/analyst/plan", requireDevice, (req, res) => {
   }
 });
 
-app.post("/v1/chat", requireDevice, chatLimiter, async (req, res) => {
+app.post("/v1/chat", requireDevice, chatIpLimiter, chatLimiter, async (req, res) => {
   let request;
   try {
     const aiStatus = getAiProviderStatus();
