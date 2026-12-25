@@ -34,7 +34,9 @@ if (command === "issue-code") {
     console.log(JSON.stringify({
       id: device.id,
       label: device.label,
+      authType: device.authType || "managed",
       enrolledAt: device.enrolledAt,
+      expiresAt: device.expiresAt || null,
       revokedAt: device.revokedAt
     }));
   }
