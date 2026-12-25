@@ -248,7 +248,7 @@ export async function generateAiChatReply({
       }
     }
 
-    if (!failoverEnabled || providersTried >= configs.length) break;
+    if (!failoverEnabled || lastError?.code === "ai_provider_content_blocked" || providersTried >= configs.length) break;
     if (deadline - nowImpl() <= 0) break;
   }
 
