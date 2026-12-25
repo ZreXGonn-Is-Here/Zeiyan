@@ -72,14 +72,15 @@ object FeatureIntelligenceEngine {
         ),
         ZeiyanFeature(
             id = "server_enrollment",
-            name = "Pendaftaran dan pengelolaan server",
+            name = "Koneksi online otomatis",
             availability = FeatureAvailability.CONDITIONAL,
             location = "Aktivitas ServerSettingsActivity",
-            entryPoint = "PENGATURAN SERVER → DAFTARKAN PERANGKAT",
-            steps = listOf("Di halaman utama, tekan PENGATURAN SERVER atau KELOLA PENDAFTARAN SERVER.", "Isi SERVER URL, NAMA PERANGKAT, dan KODE PENDAFTARAN SEKALI PAKAI dari admin server yang dipercaya.", "Tekan DAFTARKAN PERANGKAT.", "Untuk mencabut sesi, tekan CABUT AKSES PERANGKAT."),
-            prerequisites = "Memerlukan server yang dikelola tepercaya, URL HTTPS untuk server jarak jauh, serta kode pendaftaran sekali pakai yang valid. HTTP hanya untuk localhost.",
-            boundaries = "Jangan membagikan kode pendaftaran atau token. Pendaftaran tidak otomatis berarti fitur AI online tersedia.",
-            assistantGuidance = "Jika server belum terhubung, arahkan ke PENGATURAN SERVER. Jangan meminta pengguna mengirim token atau kode rahasia ke chat."
+            entryPoint = "PENGATURAN SERVER → COBA HUBUNGKAN LAYANAN ONLINE",
+            steps = listOf("Fitur lokal dapat langsung digunakan tanpa akun.", "Untuk membuat sesi online, buka PENGATURAN SERVER lalu tekan COBA HUBUNGKAN LAYANAN ONLINE, atau setujui penggunaan fitur online yang memerlukannya.", "ZEIYAN membuat sesi Guest secara otomatis; tidak perlu kode admin, nama perangkat, atau login Google.", "Untuk memutus akses, tekan CABUT AKSES ONLINE."),
+            prerequisites = "Memerlukan server yang dapat dijangkau. HTTP hanya diizinkan untuk localhost; server jarak jauh wajib memakai HTTPS.",
+            boundaries = "Sesi Guest menggunakan ID acak, token yang disimpan aman di perangkat, dan masa aktif 30 hari. Pembuatan sesi dibatasi di server. Koneksi tidak berarti provider AI tersedia.",
+            assistantGuidance = "Jangan meminta pengguna mendaftar manual. Arahkan ke PENGATURAN SERVER > COBA HUBUNGKAN LAYANAN ONLINE jika mereka ingin menguji koneksi."
+
         ),
         ZeiyanFeature(
             id = "source_code_analysis",
@@ -88,7 +89,7 @@ object FeatureIntelligenceEngine {
             location = "Aktivitas SourceCodeAnalyzerActivity",
             entryPoint = "ANALISIS KODE TERPILIH → PILIH FILE KODE → KIRIM & ANALISIS",
             steps = listOf("Di halaman utama, tekan ANALISIS KODE TERPILIH.", "Pastikan status server terhubung.", "Tekan PILIH FILE KODE dan pilih file kode yang memang ingin dianalisis.", "Baca pemberitahuan privasi, centang persetujuan pengiriman, lalu tekan KIRIM & ANALISIS."),
-            prerequisites = "Memerlukan sesi server aktif, file kode pilihan yang didukung, dan persetujuan eksplisit sebelum konten kode dikirim.",
+            prerequisites = "Memerlukan server yang dapat dijangkau, file kode pilihan yang didukung, dan persetujuan eksplisit sebelum konten kode dikirim. Sesi Guest dibuat otomatis.",
             boundaries = "Kode pilihan dikirim ke server untuk analisis. Jangan memilih file yang memuat rahasia, token, password, atau data pribadi. Ini bukan audit menyeluruh atas seluruh proyek.",
             assistantGuidance = "Untuk analisis kode, arahkan ke ANALISIS KODE TERPILIH. Tekankan bahwa file pilihan akan dikirim ke server hanya setelah pengguna menyetujui."
         ),
@@ -109,8 +110,8 @@ object FeatureIntelligenceEngine {
             availability = FeatureAvailability.CONDITIONAL,
             location = "Kartu ANALISIS SERVER ZEIYAN di bagian laporan",
             entryPoint = "KIRIM RINGKASAN KE SERVER (setelah persetujuan)",
-            steps = listOf("Jalankan pemeriksaan lokal.", "Pastikan perangkat sudah terdaftar ke server.", "Baca ringkasan data yang akan dikirim.", "Berikan persetujuan pada kartu laporan, lalu tekan tombol kirim yang tersedia."),
-            prerequisites = "Memerlukan laporan lokal, sesi server aktif, koneksi jaringan, dan persetujuan khusus untuk laporan tersebut.",
+            steps = listOf("Jalankan pemeriksaan lokal.", "Baca ringkasan data yang akan dikirim.", "Berikan persetujuan pada kartu laporan, lalu tekan tombol kirim yang tersedia. Sesi Guest dibuat otomatis."),
+            prerequisites = "Memerlukan laporan lokal, koneksi jaringan, dan persetujuan khusus untuk laporan tersebut.",
             boundaries = "Mengirim ringkasan postur dan temuan yang diizinkan, bukan seluruh data perangkat. Kegagalan jaringan berarti analisis server belum selesai.",
             assistantGuidance = "Jelaskan data yang akan dikirim dan minta pengguna memeriksa persetujuan. Jangan menyatakan server telah menganalisis sebelum respons berhasil diterima."
         ),
@@ -131,9 +132,9 @@ object FeatureIntelligenceEngine {
             availability = FeatureAvailability.CONDITIONAL,
             location = "Panel asisten mengambang di kanan bawah halaman utama",
             entryPoint = "IZINKAN CHAT AI ONLINE UNTUK SESI INI",
-            steps = listOf("Buka panel asisten.", "Pastikan perangkat sudah terdaftar dan server melaporkan provider AI aktif.", "Baca pemberitahuan privasi.", "Centang IZINKAN CHAT AI ONLINE UNTUK SESI INI untuk sesi tersebut, lalu kirim pertanyaan."),
-            prerequisites = "Memerlukan sesi server, provider AI yang benar-benar dikonfigurasi di server, koneksi internet, dan persetujuan sesi dari pengguna.",
-            boundaries = "Ketersediaan provider dapat berubah. Jika online gagal, aplikasi kembali ke jawaban lokal. Jangan mengklaim AI online aktif hanya karena server terhubung.",
+            steps = listOf("Buka panel asisten.", "Baca pemberitahuan privasi.", "Centang IZINKAN CHAT AI ONLINE UNTUK SESI INI. Akses Guest dibuat otomatis ketika dibutuhkan.", "Kirim pertanyaan setelah status provider siap."),
+            prerequisites = "Memerlukan server yang dapat dijangkau, provider AI yang benar-benar dikonfigurasi, koneksi internet, dan persetujuan sesi dari pengguna.",
+            boundaries = "Sesi Guest tidak memerlukan login. Ketersediaan provider dapat berubah. Jika online gagal, aplikasi kembali ke jawaban lokal. Jangan mengklaim AI online aktif hanya karena server terhubung.",
             assistantGuidance = "Untuk chat online, periksa status provider dan sesi server dahulu. Persetujuan online bersifat per sesi; jika tidak tersedia, gunakan mode lokal."
         ),
         ZeiyanFeature(
