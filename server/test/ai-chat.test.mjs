@@ -75,7 +75,7 @@ test("calls Gemini REST API without exposing key in request body", async () => {
   assert.equal(captured.options.headers["x-goog-api-key"], "test-secret");
   assert.equal(captured.body.contents[1].role, "model");
   assert.equal(captured.body.contents[2].role, "user");
-  assert.match(captured.body.systemInstruction.parts[0].text, /tidak mengakses perangkat secara langsung/);
+  assert.match(captured.body.systemInstruction.parts[0].text, /tidak memindai atau mengendalikan perangkat|tidak mengakses perangkat secara langsung/);
   assert.equal(JSON.stringify(captured.body).includes("test-secret"), false);
   assert.equal(result.provider, "gemini");
   assert.equal(result.reply, "Periksa pembaruan resmi.");
