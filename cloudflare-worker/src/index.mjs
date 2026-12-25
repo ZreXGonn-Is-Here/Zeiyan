@@ -10,8 +10,10 @@ const hex = (bytes) => [...new Uint8Array(bytes)].map(v => v.toString(16).padSta
 async function digest(value) { return hex(await crypto.subtle.digest("SHA-256", new TextEncoder().encode(value))); }
 function token() { const b = crypto.getRandomValues(new Uint8Array(32)); return btoa(String.fromCharCode(...b)).replace(/\+/g,"-").replace(/\//g,"_").replace(/=+$/,""); }
 async function body(req, max = 262144) {
+  const contentType=(req.headers.get("content-type")||"").split(";")[0].trim().toLowerCase();
+  if(contentType!=="application/json")throw Object.assign(new Error("application_json_required"),{status:415});
   const raw = await req.text();
-  if (raw.length > max) throw Object.assign(new Error("request_too_large"), {status:413});
+  if (new TextEncoder().encode(raw).length > max) throw Object.assign(new Error("request_too_large"), {status:413});
   try { return raw ? JSON.parse(raw) : {}; } catch { throw Object.assign(new Error("invalid_json"), {status:400}); }
 }
 export function validScan(input) {
@@ -125,6 +127,7 @@ async function route(req,env) {
   if(method==="GET"&&path==="/health") return json({service:"zeiyan-security-api",status:"ok",stage:"cloudflare-worker",deviceEnrollment:true,guestAccess:true,guestSessionTtlDays:30,reportIngestion:true,deterministicAnalysis:true,sourceCodeAnalysis:true,aiEnabled:Boolean(env.GEMINI_API_KEY),aiProvider:env.GEMINI_API_KEY?"gemini":null,fileUploadEnabled:false});
   if(method==="POST"&&path==="/v1/guest"){
     await limit(env,"guest",req.headers.get("cf-connecting-ip")||"unknown",8,3600000);
+    await env.DB.prepare("DELETE FROM devices WHERE auth_type='guest' AND expires_at IS NOT NULL AND expires_at<=?").bind(new Date().toISOString()).run();
     const b=await body(req,1024);if(Object.keys(b).length)throw Object.assign(new Error("invalid_guest_session_request"),{status:400});
     const active=await env.DB.prepare("SELECT COUNT(*) AS n FROM devices WHERE auth_type='guest' AND revoked_at IS NULL AND (expires_at IS NULL OR expires_at>?)").bind(new Date().toISOString()).first();
     if(active.n>=10000)throw Object.assign(new Error("guest_session_capacity_reached"),{status:503});
@@ -136,9 +139,11 @@ async function route(req,env) {
   if(method==="GET"&&path==="/v1/device/session") return json({device:{id:device.id,label:device.label,authType:device.auth_type,expiresAt:device.expires_at}});
   if(method==="POST"&&path==="/v1/device/revoke"){await env.DB.prepare("UPDATE devices SET revoked_at=? WHERE id=?").bind(new Date().toISOString(),device.id).run();return json({revoked:true,message:"This device token can no longer access ZEIYAN."});}
   if(method==="POST"&&path==="/v1/analyze"){
+    await limit(env,"analysis",device.id,60,60000);
     const scan=validScan(await body(req));return json({analysis:analyze(scan),notice:"Advisory rule analysis only; no malware verdict."});
   }
   if(method==="POST"&&path==="/v1/analyst/plan"){
+    await limit(env,"analyst",device.id,30,900000);
     const scan=validScan(await body(req)), a=analyze(scan);
       const catalog={
       patch:["review_system_updates","Periksa pembaruan keamanan resmi","Tanggal security patch yang dilaporkan sudah tertinggal.","Buka halaman pembaruan sistem Android dan periksa pembaruan resmi.","none",false],
@@ -158,7 +163,10 @@ async function route(req,env) {
     return json({plan,notice:"Deterministic recommendations only. No additional scan was run and no AI provider was called."});
   }
   if(method==="POST"&&path==="/v1/reports"){
+    await limit(env,"report_write",device.id,20,900000);
     const scan=validScan(await body(req)), now=new Date(), id=uuid(), expires=new Date(now.getTime()+REPORT_TTL).toISOString();
+    const total=await env.DB.prepare("SELECT COUNT(*) AS n FROM reports").first();
+    if(total.n>=10000)throw Object.assign(new Error("report_capacity_reached"),{status:503});
     await env.DB.prepare("DELETE FROM reports WHERE expires_at<=?").bind(now.toISOString()).run();
     const count=await env.DB.prepare("SELECT COUNT(*) AS n FROM reports WHERE device_id=?").bind(device.id).first();
     if(count.n>=100){const oldest=await env.DB.prepare("SELECT id FROM reports WHERE device_id=? ORDER BY created_at ASC LIMIT 1").bind(device.id).first();if(oldest)await env.DB.prepare("DELETE FROM reports WHERE id=?").bind(oldest.id).run();}
@@ -166,6 +174,7 @@ async function route(req,env) {
     return json({reportId:id,createdAt:now.toISOString(),expiresAt:expires,storedFields:["scan timestamp","Android version facts","normalized findings"],notice:"No APK, source code, raw file, or personal media was uploaded."},201);
   }
   if(method==="GET"&&path==="/v1/reports"){
+    await limit(env,"report_read",device.id,60,60000);
     await env.DB.prepare("DELETE FROM reports WHERE expires_at<=?").bind(new Date().toISOString()).run();
     const {results}=await env.DB.prepare("SELECT id,created_at,expires_at,scan_json FROM reports WHERE device_id=? ORDER BY created_at DESC LIMIT 100").bind(device.id).all();
     return json({reports:results.map(r=>({id:r.id,createdAt:r.created_at,expiresAt:r.expires_at,findingCount:JSON.parse(r.scan_json).findings.length}))});
