@@ -660,8 +660,9 @@ class MainActivity : Activity() {
                     assistantStatusLabel?.text = assistantStatusText
                     executor.execute {
                         val result = runCatching {
-                            ZeiyanBackendApi.ensureGuestSession(this@MainActivity)
-                            ZeiyanBackendApi.health(this@MainActivity)
+                            ZeiyanBackendApi.health(this@MainActivity).also {
+                                ZeiyanBackendApi.ensureGuestSession(this@MainActivity)
+                            }
                         }
                         runOnUiThread {
                             if (!assistantCloudConsent) return@runOnUiThread
