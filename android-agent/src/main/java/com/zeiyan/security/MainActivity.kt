@@ -684,7 +684,7 @@ class MainActivity : Activity() {
         panel.addView(space(7))
         panel.addView(
             label(
-                "Tanpa persetujuan online, chat tetap lokal. Saat dicentang, pertanyaan dan ringkasan keamanan dikirim ke server serta penyedia AI. APK/file mentah, source code, daftar paket, dan hash tidak dimasukkan ke konteks. Token autentikasi hanya dikirim ke server melalui header dan tidak diteruskan ke provider AI. Endpoint ZEIYAN tidak menyimpan riwayat chat; kebijakan penyedia tetap berlaku. Operator server dapat mengaktifkan failover; jika aktif, pertanyaan dan ringkasan keamanan dapat diteruskan ke penyedia AI cadangan yang dikonfigurasi. Jangan kirim sandi, OTP, atau data pribadi.",
+                "Tanpa persetujuan online, chat tetap lokal. Saat dicentang, pertanyaan dan ringkasan keamanan dikirim ke server serta penyedia AI. Koneksi pertama membuat sesi Guest acak yang berlaku 30 hari; alamat IP dipakai sementara untuk pembatasan laju. APK/file mentah, source code, daftar paket, dan hash tidak dimasukkan ke konteks. Token autentikasi hanya dikirim ke server melalui header dan tidak diteruskan ke provider AI. Endpoint ZEIYAN tidak menyimpan riwayat chat; kebijakan penyedia tetap berlaku. Operator server dapat mengaktifkan failover; jika aktif, pertanyaan dan ringkasan keamanan dapat diteruskan ke penyedia AI cadangan yang dikonfigurasi. Jangan kirim sandi, OTP, atau data pribadi.",
                 10f,
                 mutedText
             ),
