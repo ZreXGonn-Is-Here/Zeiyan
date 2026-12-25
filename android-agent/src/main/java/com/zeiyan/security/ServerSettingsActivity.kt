@@ -6,6 +6,7 @@ import android.graphics.Typeface
 import android.graphics.drawable.GradientDrawable
 import android.os.Bundle
 import android.text.InputType
+import android.view.View
 import android.view.ViewGroup
 import android.widget.Button
 import android.widget.EditText
@@ -24,88 +25,104 @@ class ServerSettingsActivity : Activity() {
     private val warning = Color.rgb(245, 190, 95)
 
     private lateinit var serverInput: EditText
-    private lateinit var codeInput: EditText
-    private lateinit var labelInput: EditText
     private lateinit var statusText: TextView
-    private lateinit var enrollButton: Button
+    private lateinit var connectButton: Button
     private lateinit var revokeButton: Button
+    private lateinit var advancedPanel: LinearLayout
 
     override fun onCreate(savedInstanceState: Bundle?) {
         super.onCreate(savedInstanceState)
-        title = "ZEIYAN • Server"
+        title = "ZEIYAN • Koneksi Online"
+
         val page = LinearLayout(this).apply {
             orientation = LinearLayout.VERTICAL
             setPadding(dp(18), dp(22), dp(18), dp(28))
-            setBackgroundColor(this@ServerSettingsActivity.background)
+            setBackgroundColor(background)
         }
 
-        page.addView(text("KONEKSI SERVER", 23f, accent, true), match())
+        page.addView(text("KONEKSI ONLINE", 23f, accent, true), match())
         page.addView(space(8))
         page.addView(
             text(
-                "Hubungkan perangkat ke server ZEIYAN. Untuk pengujian satu HP, jalankan server di Termux pada perangkat yang sama.",
+                "Tidak perlu kode pendaftaran atau akun untuk mulai. Saat fitur online digunakan, ZEIYAN membuat sesi Guest sementara secara otomatis. Pemindaian lokal tetap bisa dipakai tanpa server.",
                 13f,
                 primary
             ),
             match()
         )
-        page.addView(space(10))
-        page.addView(text("SERVER URL", 11f, muted, true), match())
+
+        page.addView(space(16))
+        val statusCard = LinearLayout(this).apply {
+            orientation = LinearLayout.VERTICAL
+            background = rounded(surface, 16)
+            setPadding(dp(14), dp(14), dp(14), dp(14))
+            addView(text("STATUS AKSES", 11f, accent, true), match())
+            addView(space(8))
+            statusText = text("", 13f, primary)
+            addView(statusText, match())
+        }
+        page.addView(statusCard, match())
+
+        connectButton = button("COBA HUBUNGKAN LAYANAN ONLINE", accent, Color.rgb(7, 24, 28))
+        connectButton.setOnClickListener { connect() }
+        page.addView(connectButton, matchTop(12))
+
+        revokeButton = button("CABUT AKSES ONLINE", surface, primary)
+        revokeButton.setOnClickListener { revoke() }
+        page.addView(revokeButton, matchTop(8))
+
+        val advancedToggle = button("PENGATURAN LANJUTAN", surface, primary)
+        advancedToggle.setOnClickListener {
+            advancedPanel.visibility = if (advancedPanel.visibility == View.VISIBLE) View.GONE else View.VISIBLE
+        }
+        page.addView(advancedToggle, matchTop(18))
+
+        advancedPanel = LinearLayout(this).apply {
+            orientation = LinearLayout.VERTICAL
+            visibility = View.GONE
+            background = rounded(surface, 14)
+            setPadding(dp(12), dp(12), dp(12), dp(12))
+        }
+        advancedPanel.addView(text("ALAMAT SERVER", 11f, muted, true), match())
         serverInput = field("http://localhost:8787", InputType.TYPE_CLASS_TEXT or InputType.TYPE_TEXT_VARIATION_URI)
         serverInput.setText(BackendSession.baseUrl(this))
-        page.addView(serverInput, matchTop(6))
-        page.addView(space(6))
-        page.addView(
+        advancedPanel.addView(serverInput, matchTop(6))
+        advancedPanel.addView(
             text(
-                "HTTP hanya diizinkan untuk localhost. Server di internet wajib memakai HTTPS.",
+                "Gunakan alamat bawaan untuk server Termux di HP yang sama. Server internet wajib memakai HTTPS. Mengganti alamat server akan menghapus sesi lokal saat ini.",
                 12f,
                 warning
             ),
-            match()
+            matchTop(6)
         )
+        val saveAddress = button("SIMPAN ALAMAT SERVER", surface, primary)
+        saveAddress.setOnClickListener {
+            val result = runCatching { ZeiyanBackendApi.normalizeBaseUrl(serverInput.text?.toString().orEmpty()) }
+            if (result.isFailure) {
+                statusText.text = result.exceptionOrNull()?.message ?: "Alamat server tidak valid."
+            } else {
+                BackendSession.setBaseUrl(this, result.getOrThrow())
+                BackendSession.clear(this)
+                statusText.text = "Alamat server disimpan. Hubungkan kembali untuk membuat sesi Guest baru."
+                renderStatus()
+            }
+        }
+        advancedPanel.addView(saveAddress, matchTop(8))
+        page.addView(advancedPanel, matchTop(8))
 
-        page.addView(space(18))
-        page.addView(text("NAMA PERANGKAT", 11f, muted, true), match())
-        labelInput = field("ZEIYAN Android", InputType.TYPE_CLASS_TEXT or InputType.TYPE_TEXT_FLAG_CAP_SENTENCES)
-        labelInput.setText("ZEIYAN Android")
-        page.addView(labelInput, matchTop(6))
-
-        page.addView(space(18))
-        page.addView(text("KODE PENDAFTARAN SEKALI PAKAI", 11f, muted, true), match())
-        codeInput = field("Masukkan kode dari admin server", InputType.TYPE_CLASS_TEXT or InputType.TYPE_TEXT_VARIATION_VISIBLE_PASSWORD)
-        page.addView(codeInput, matchTop(6))
-
-        page.addView(space(8))
+        page.addView(space(16))
         page.addView(
             text(
-                "Kode dibuat di sisi server dengan perintah admin. Setelah berhasil, kode langsung ditandai terpakai. Token perangkat disimpan terenkripsi memakai Android Keystore dan tidak ditampilkan lagi.",
+                "Privasi: sesi Guest hanya menyimpan ID acak, hash token, dan waktu kedaluwarsa. Token asli disimpan di Android Keystore. Sesi berlaku 30 hari dan dapat dicabut. Chat, laporan, serta kode pilihan hanya dikirim ketika pengguna menyetujui fitur terkait.",
                 12f,
                 muted
             ),
             match()
         )
-
-        enrollButton = button("DAFTARKAN PERANGKAT", accent, Color.rgb(7, 24, 28))
-        enrollButton.setOnClickListener { enroll() }
-        page.addView(enrollButton, matchTop(16))
-
-        statusText = text("", 13f, primary)
-        val statusCard = LinearLayout(this).apply {
-            orientation = LinearLayout.VERTICAL
-            background = rounded(surface, 16)
-            setPadding(dp(14), dp(14), dp(14), dp(14))
-            addView(statusText, match())
-        }
-        page.addView(statusCard, matchTop(14))
-
-        revokeButton = button("CABUT AKSES PERANGKAT", surface, primary)
-        revokeButton.setOnClickListener { revoke() }
-        page.addView(revokeButton, matchTop(10))
-
-        page.addView(space(18))
+        page.addView(space(8))
         page.addView(
             text(
-                "Keamanan: jangan bagikan kode pendaftaran atau token perangkat. Jangan gunakan server HTTP publik. Prototipe backend menyimpan laporan pada file lokal dan belum layak dibuka ke internet.",
+                "Jika server sedang tidak aktif atau tidak terjangkau, ZEIYAN tetap dapat menjalankan pemeriksaan lokal dan asisten lokal.",
                 12f,
                 warning
             ),
@@ -116,32 +133,26 @@ class ServerSettingsActivity : Activity() {
         renderStatus()
     }
 
-    private fun enroll() {
-        if (enrollButton.isEnabled.not()) return
-        val baseUrl = serverInput.text?.toString().orEmpty()
-        val code = codeInput.text?.toString().orEmpty()
-        val label = labelInput.text?.toString().orEmpty()
-        if (code.isBlank()) {
-            statusText.text = "Masukkan kode pendaftaran dari admin server."
-            return
-        }
-        if (label.trim().length !in 2..50) {
-            statusText.text = "Nama perangkat harus terdiri dari 2 sampai 50 karakter."
-            return
-        }
-
-        enrollButton.isEnabled = false
-        statusText.text = "Menghubungkan dan mendaftarkan perangkat..."
+    private fun connect() {
+        if (!connectButton.isEnabled) return
+        connectButton.isEnabled = false
+        statusText.text = "MENGHUBUNGKAN • MEMBUAT SESI GUEST..."
         executor.execute {
-            val result = runCatching { ZeiyanBackendApi.enroll(this, baseUrl, code, label) }
+            val result = runCatching {
+                ZeiyanBackendApi.ensureGuestSession(this)
+                ZeiyanBackendApi.health(this)
+            }
             runOnUiThread {
-                enrollButton.isEnabled = true
-                if (result.isSuccess) {
-                    codeInput.text?.clear()
-                    statusText.text = "TERHUBUNG\nPerangkat terdaftar sebagai: " + result.getOrThrow() +
-                        "\nToken tersimpan dalam Android Keystore. Kode pendaftaran sudah digunakan."
-                } else {
-                    statusText.text = result.exceptionOrNull()?.message ?: "Pendaftaran gagal."
+                connectButton.isEnabled = true
+                val health = result.getOrNull()
+                statusText.text = when {
+                    result.isFailure ->
+                        "BELUM TERHUBUNG • " + (result.exceptionOrNull()?.message ?: "Server tidak dapat dijangkau.") +
+                            "\nPemindaian lokal tetap tersedia."
+                    health?.optBoolean("aiEnabled", false) == true ->
+                        "TERHUBUNG • SESI GUEST AKTIF\nAI online terkonfigurasi di server. Persetujuan tetap diminta saat chat dikirim."
+                    else ->
+                        "TERHUBUNG • SESI GUEST AKTIF\nProvider AI online belum dikonfigurasi. Pemindaian dan asisten lokal tetap tersedia."
                 }
                 renderStatus()
             }
@@ -150,20 +161,21 @@ class ServerSettingsActivity : Activity() {
 
     private fun revoke() {
         if (!BackendSession.hasSession(this)) {
-            statusText.text = "Belum ada perangkat yang terdaftar."
+            statusText.text = "Tidak ada sesi online tersimpan."
             renderStatus()
             return
         }
         revokeButton.isEnabled = false
-        statusText.text = "Mencabut akses perangkat..."
+        statusText.text = "MENCABUT AKSES ONLINE..."
         executor.execute {
             val result = runCatching { ZeiyanBackendApi.revoke(this) }
+            if (result.isFailure) BackendSession.clear(this)
             runOnUiThread {
                 revokeButton.isEnabled = true
                 statusText.text = if (result.isSuccess) {
-                    "Akses perangkat berhasil dicabut dari server. Token lokal juga dihapus."
+                    "AKSES DICABUT • Token dihapus dari perangkat dan sesi server dinonaktifkan."
                 } else {
-                    result.exceptionOrNull()?.message ?: "Pencabutan gagal. Token lokal tetap disimpan."
+                    "Token lokal dihapus, tetapi server belum mengonfirmasi pencabutan. Sesi server yang tersisa akan kedaluwarsa otomatis."
                 }
                 renderStatus()
             }
@@ -171,13 +183,13 @@ class ServerSettingsActivity : Activity() {
     }
 
     private fun renderStatus() {
-        val connected = BackendSession.hasSession(this)
-        revokeButton.isEnabled = connected
-        if (connected && statusText.text.isNullOrBlank()) {
-            statusText.text = "TERDAFTAR\nServer: " + BackendSession.baseUrl(this) +
-                "\nToken terenkripsi tersimpan pada Android Keystore."
-        } else if (!connected && statusText.text.isNullOrBlank()) {
-            statusText.text = "BELUM TERDAFTAR\nTidak ada token perangkat yang tersimpan."
+        revokeButton.isEnabled = BackendSession.hasSession(this)
+        if (!::statusText.isInitialized || !statusText.text.isNullOrBlank()) return
+        statusText.text = if (BackendSession.hasSession(this)) {
+            "SESI GUEST TERSIMPAN\nServer: " + BackendSession.baseUrl(this) +
+                "\nPilih COBA HUBUNGKAN untuk memeriksa layanan."
+        } else {
+            "BELUM TERHUBUNG\nTidak perlu mendaftar. Akses online dibuat otomatis saat fitur online digunakan."
         }
     }
 
