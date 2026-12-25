@@ -20,7 +20,7 @@ test("static analysis detects a sensitive Android capability without claiming ma
 });
 
 test("static analysis does not flag harmless text as a malware verdict", async () => {
-  const result = await analyzeSourceCodeRequest(request("class MainActivity { fun hello() = println(\\"hello\\") }"));
+  const result = await analyzeSourceCodeRequest(request("class MainActivity { fun hello() = println(hello) }"));
   assert.equal(result.indicatorCount,0);
   assert.match(result.summary,/does not prove/);
 });
