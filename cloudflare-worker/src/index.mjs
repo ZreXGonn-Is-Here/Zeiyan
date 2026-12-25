@@ -14,38 +14,60 @@ async function body(req, max = 262144) {
   try { return raw ? JSON.parse(raw) : {}; } catch { throw Object.assign(new Error("invalid_json"), {status:400}); }
 }
 function validScan(input) {
-  if (!input || typeof input !== "object" || Array.isArray(input) || input.consent !== true ||
-      !["1"].includes(String(input.privacyNoticeVersion)) || !input.scan || input.scan.schemaVersion !== 1 ||
-      input.scan.platform !== "android" || !Array.isArray(input.scan.findings) || input.scan.findings.length > 100) {
-    throw Object.assign(new Error("explicit_consent_required_or_invalid_scan"), {status:400});
+  const plain = value => value !== null && typeof value === "object" && !Array.isArray(value);
+  const exactKeys = (value, allowed) => plain(value) && Object.keys(value).every(key => allowed.has(key));
+  const fail = code => { throw Object.assign(new Error(code), { status: 400 }); };
+  if (!exactKeys(input, new Set(["consent","privacyNoticeVersion","scan"])) ||
+      input.consent !== true || input.privacyNoticeVersion !== "1") fail("explicit_consent_required");
+  const s = input.scan;
+  if (!exactKeys(s, new Set(["schemaVersion","scannedAt","platform","deviceFacts","findings"]))) fail("invalid_scan_fields");
+  if (s.schemaVersion !== 1 || s.platform !== "android") fail("unsupported_scan_schema");
+  if (typeof s.scannedAt !== "string" || !/^\d{4}-\d{2}-\d{2}T/.test(s.scannedAt) || !Number.isFinite(Date.parse(s.scannedAt))) fail("invalid_scanned_at");
+  const f = s.deviceFacts ?? {};
+  if (!exactKeys(f, new Set(["androidVersion","apiLevel","securityPatch","secureLockEnabled","developerOptionsEnabled","adbEnabled"]))) fail("invalid_device_facts");
+  const facts = {};
+  if (f.androidVersion !== undefined) {
+    if (typeof f.androidVersion !== "string" || !f.androidVersion.trim() || f.androidVersion.length > 20) fail("android_version_invalid_length");
+    facts.androidVersion = f.androidVersion.trim();
   }
-  const s=input.scan;
-  const exact=(value, keys)=>value && typeof value==="object" && !Array.isArray(value) && Object.keys(value).every(k=>keys.has(k));
-  if(!exact(s,new Set(["schemaVersion","scannedAt","platform","deviceFacts","findings"]))) throw Object.assign(new Error("invalid_scan_fields"),{status:400});
-  if(typeof s.scannedAt!=="string" || !/^\\d{4}-\\d{2}-\\d{2}T/.test(s.scannedAt) || !Number.isFinite(Date.parse(s.scannedAt))) throw Object.assign(new Error("invalid_scanned_at"),{status:400});
-  const f=s.deviceFacts ?? {};
-  if(!exact(f,new Set(["androidVersion","apiLevel","securityPatch","secureLockEnabled","developerOptionsEnabled","adbEnabled"]))) throw Object.assign(new Error("invalid_device_facts"),{status:400});
-  const facts={};
-  if (typeof f.androidVersion === "string") facts.androidVersion=f.androidVersion.slice(0,40);
-  if (Number.isInteger(f.apiLevel) && f.apiLevel >= 1 && f.apiLevel <= 100) facts.apiLevel=f.apiLevel;
-  if (typeof f.securityPatch === "string" && /^\d{4}-\d{2}-\d{2}$/.test(f.securityPatch)) facts.securityPatch=f.securityPatch;
-  for (const k of ["secureLockEnabled","developerOptionsEnabled","adbEnabled"]) if (typeof f[k] === "boolean") facts[k]=f[k];
-  const categories=new Set(["patch","screen_lock","developer_options","adb","app_permission","file_metadata","other"]);
-  const severities=new Set(["info","low","medium","high","critical"]);
-  const confidences=new Set(["low","medium","high"]);
-  const sources=new Set(["local_check","server_rule"]);
-  const findings=s.findings.map(x=>{
-    if (!x || typeof x!=="object" || Array.isArray(x) || Object.keys(x).length!==7 ||
-      Object.keys(x).some(k=>!new Set(["id","category","severity","title","summary","confidence","source"]).has(k)) ||
-      !/^[A-Za-z0-9._-]{1,64}$/.test(x.id||"") ||
-      !categories.has(x.category) || !severities.has(x.severity) || !confidences.has(x.confidence) ||
-      !sources.has(x.source) || typeof x.title!=="string" || !x.title.trim() || x.title.length>100 ||
-      typeof x.summary!=="string" || !x.summary.trim() || x.summary.length>600)
-      throw Object.assign(new Error("invalid_finding"),{status:400});
-    return {id:x.id,category:x.category,severity:x.severity,title:x.title.slice(0,100),summary:x.summary.slice(0,600),confidence:x.confidence,source:x.source};
+  if (f.apiLevel !== undefined) {
+    if (!Number.isInteger(f.apiLevel) || f.apiLevel < 21 || f.apiLevel > 50) fail("invalid_api_level");
+    facts.apiLevel = f.apiLevel;
+  }
+  if (f.securityPatch !== undefined) {
+    if (typeof f.securityPatch !== "string" || !/^\d{4}-\d{2}-\d{2}$/.test(f.securityPatch)) fail("invalid_security_patch");
+    facts.securityPatch = f.securityPatch;
+  }
+  for (const key of ["secureLockEnabled","developerOptionsEnabled","adbEnabled"]) {
+    if (f[key] !== undefined && typeof f[key] !== "boolean") fail(key + "_must_be_boolean");
+    if (f[key] !== undefined) facts[key] = f[key];
+  }
+  if (!Array.isArray(s.findings) || s.findings.length > 100) fail("invalid_findings_count");
+  const categories = new Set(["patch","screen_lock","developer_options","adb","app_permission","file_metadata","other"]);
+  const severities = new Set(["info","low","medium","high","critical"]);
+  const confidences = new Set(["low","medium","high"]);
+  const sources = new Set(["local_check","user_selected_file","server_rule"]);
+  const findings = s.findings.map(item => {
+    const allowed = new Set(["id","category","severity","title","summary","confidence","source"]);
+    if (!exactKeys(item, allowed) || Object.keys(item).length !== allowed.size) fail("invalid_finding_fields");
+    if (typeof item.id !== "string" || !/^[A-Za-z0-9._-]{1,64}$/.test(item.id)) fail("invalid_finding_id");
+    if (!categories.has(item.category)) fail("invalid_finding_category");
+    if (!severities.has(item.severity)) fail("invalid_finding_severity");
+    if (!confidences.has(item.confidence)) fail("invalid_finding_confidence");
+    if (!sources.has(item.source)) fail("invalid_finding_source");
+    const clean = (value, max, field) => {
+      if (typeof value !== "string") fail(field + "_must_be_text");
+      const result = value.replace(/[\u0000-\u001f\u007f]/g, " ").trim();
+      if (!result || result.length > max) fail(field + "_invalid_length");
+      return result;
+    };
+    return { id:item.id, category:item.category, severity:item.severity,
+      title:clean(item.title,100,"finding_title"), summary:clean(item.summary,600,"finding_summary"),
+      confidence:item.confidence, source:item.source };
   });
-  return {schemaVersion:1,scannedAt:new Date(s.scannedAt).toISOString(),platform:"android",deviceFacts:facts,findings};
+  return { schemaVersion:1, scannedAt:new Date(s.scannedAt).toISOString(), platform:"android", deviceFacts:facts, findings };
 }
+
 const weights={info:0,low:5,medium:15,high:30,critical:40}, confidence={low:.4,medium:.7,high:1};
 function analyze(scan) {
   const advice={patch:"Periksa pembaruan keamanan resmi Android.",screen_lock:"Tinjau pengaturan kunci layar.",developer_options:"Developer options bukan bukti malware; tinjau opsi yang digunakan.",adb:"Matikan USB debugging jika tidak diperlukan.",app_permission:"Tinjau kebutuhan izin aplikasi.",file_metadata:"Metadata file bukan bukti file berbahaya.",other:"Verifikasi temuan melalui sumber tepercaya."};
