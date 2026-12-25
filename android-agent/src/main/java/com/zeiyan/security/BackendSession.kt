@@ -97,6 +97,20 @@ object ZeiyanBackendApi {
 
     /** Creates an anonymous, expiring server session only when an online feature is requested. */
     fun ensureGuestSession(context: Context) {
+        val storedToken = BackendSession.token(context)
+        if (storedToken != null) {
+            val baseUrl = normalizeBaseUrl(BackendSession.baseUrl(context))
+            try {
+                getJson(baseUrl, "/v1/device/session", storedToken)
+                return
+            } catch (error: IllegalStateException) {
+                val message = error.message.orEmpty()
+                val invalid = message.contains("invalid_or_revoked_device_token") ||
+                    message.contains("device_authentication_required")
+                if (!invalid) throw error
+                BackendSession.clear(context)
+            }
+        }
         ensureDeviceToken(context)
     }
 
@@ -275,12 +289,13 @@ object ZeiyanBackendApi {
         BackendSession.clear(context)
     }
 
-    private fun getJson(baseUrl: String, path: String): JSONObject {
+    private fun getJson(baseUrl: String, path: String, token: String? = null): JSONObject {
         val connection = (URL(baseUrl + path).openConnection() as HttpURLConnection).apply {
             requestMethod = "GET"
             connectTimeout = 8_000
             readTimeout = 8_000
             setRequestProperty("Accept", "application/json")
+            if (token != null) setRequestProperty("Authorization", "Bearer $token")
         }
         try {
             val status = connection.responseCode
@@ -298,7 +313,8 @@ object ZeiyanBackendApi {
             }.orEmpty()
             val json = runCatching { JSONObject(responseText) }.getOrElse { JSONObject() }
             if (status !in 200..299) {
-                throw IllegalStateException("Pemeriksaan status server gagal (HTTP $status).")
+                val errorCode = json.optString("error", "server_request_failed")
+                throw IllegalStateException("Server menolak permintaan: $errorCode (HTTP $status).")
             }
             return json
         } finally {
