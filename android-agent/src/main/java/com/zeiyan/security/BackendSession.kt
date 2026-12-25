@@ -309,6 +309,9 @@ object ZeiyanBackendApi {
             readTimeout = 8_000
             useCaches = false
             setRequestProperty("Accept", "application/json")
+            // Avoid stale pooled loopback sockets after the Termux server restarts.
+            setRequestProperty("Connection", "close")
+            instanceFollowRedirects = false
             if (token != null) setRequestProperty("Authorization", "Bearer $token")
         }
         try {
@@ -351,6 +354,9 @@ object ZeiyanBackendApi {
             useCaches = false
             setRequestProperty("Accept", "application/json")
             setRequestProperty("Content-Type", "application/json; charset=utf-8")
+            // Use a fresh socket for each request; do not reuse a closed keep-alive socket.
+            setRequestProperty("Connection", "close")
+            instanceFollowRedirects = false
             if (token != null) setRequestProperty("Authorization", "Bearer $token")
         }
 
