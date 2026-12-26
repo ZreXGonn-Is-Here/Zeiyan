@@ -880,13 +880,16 @@ class MainActivity : Activity() {
                         assistantStatusLabel?.text = assistantStatusText
                         chatLines += ChatLine(false, onlineReply)
                     } else {
-                        assistantStatusText = "AI ONLINE TIDAK TERSEDIA • MODE LOKAL"
-                assistantStatusLabel?.text = assistantStatusText
+                        // Keep the online consent/session active on transient failures.
+                        // Never silently replace an online answer with a local one.
+                        assistantStatusText = "AI ONLINE • GAGAL SEMENTARA • IZIN TETAP AKTIF"
+                        assistantStatusLabel?.text = assistantStatusText
                         val reason = result.exceptionOrNull()?.message ?: "Respons AI kosong atau tidak valid."
+                        input.setText(question)
+                        input.setSelection(input.text?.length ?: 0)
                         chatLines += ChatLine(
                             false,
-                            "AI online tidak tersedia: $reason.\nTidak ada hasil AI yang diterima.\n\nJawaban lokal:\n" +
-                                companion.reply(question, report, analystPlanSummary, apkReviewContext)
+                            "Pesan belum berhasil dijawab oleh AI online: $reason\\n\\nKoneksi online dan izin tetap aktif. Pesanmu dikembalikan ke kolom ketik agar bisa dicoba lagi."
                         )
                     }
                     assistantSending = false
