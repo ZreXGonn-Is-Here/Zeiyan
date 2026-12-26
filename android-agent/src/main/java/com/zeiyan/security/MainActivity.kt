@@ -23,6 +23,7 @@ import android.widget.CheckBox
 import android.widget.EditText
 import android.widget.FrameLayout
 import android.widget.LinearLayout
+import android.widget.ImageView
 import android.widget.ScrollView
 import android.widget.TextView
 import java.util.concurrent.Executors
@@ -38,18 +39,18 @@ private class ScanRingView(context: android.content.Context) : View(context) {
         style = Paint.Style.STROKE
         strokeWidth = 7f * resources.displayMetrics.density
         strokeCap = Paint.Cap.ROUND
-        color = Color.rgb(45, 75, 88)
+        color = Color.rgb(76, 30, 43)
     }
     private val arcPaint = Paint(Paint.ANTI_ALIAS_FLAG).apply {
         style = Paint.Style.STROKE
         strokeWidth = 7f * resources.displayMetrics.density
         strokeCap = Paint.Cap.ROUND
-        color = Color.rgb(109, 224, 203)
+        color = Color.rgb(255, 45, 78)
     }
     private val innerPaint = Paint(Paint.ANTI_ALIAS_FLAG).apply {
         style = Paint.Style.STROKE
         strokeWidth = 1.5f * resources.displayMetrics.density
-        color = Color.rgb(43, 75, 88)
+        color = Color.rgb(94, 37, 53)
     }
     private var rotation = 0f
     private val animator = ValueAnimator.ofFloat(0f, 360f).apply {
@@ -89,7 +90,7 @@ private class ScanRingView(context: android.content.Context) : View(context) {
 
 private class LoadingDotsView(context: android.content.Context) : View(context) {
     private val dotPaint = Paint(Paint.ANTI_ALIAS_FLAG).apply {
-        color = Color.rgb(109, 224, 203)
+        color = Color.rgb(255, 45, 78)
     }
     private var phase = 0f
     private val animator = ValueAnimator.ofFloat(0f, 1f).apply {
@@ -146,14 +147,14 @@ class MainActivity : Activity() {
     private var assistantMessagesContainer: LinearLayout? = null
     private var assistantChatScroll: ScrollView? = null
 
-    private val background = Color.rgb(10, 17, 26)
-    private val surface = Color.rgb(18, 30, 42)
-    private val surfaceAlt = Color.rgb(25, 40, 54)
-    private val accent = Color.rgb(109, 224, 203)
-    private val primaryText = Color.rgb(234, 241, 247)
-    private val mutedText = Color.rgb(148, 168, 185)
-    private val warning = Color.rgb(245, 190, 95)
-    private val danger = Color.rgb(255, 128, 125)
+    private val background = Color.rgb(10, 5, 9)
+    private val surface = Color.rgb(28, 12, 19)
+    private val surfaceAlt = Color.rgb(43, 15, 25)
+    private val accent = Color.rgb(255, 45, 78)
+    private val primaryText = Color.rgb(255, 239, 242)
+    private val mutedText = Color.rgb(190, 151, 163)
+    private val warning = Color.rgb(255, 184, 91)
+    private val danger = Color.rgb(255, 91, 112)
 
     override fun onCreate(savedInstanceState: Bundle?) {
         super.onCreate(savedInstanceState)
@@ -179,13 +180,36 @@ class MainActivity : Activity() {
             matchWrap()
         )
         page.addView(
-            label("DEVICE SECURITY INTELLIGENCE", 11f, mutedText, true),
+            label("SECURITY INTELLIGENCE • DETECTIVE EDITION", 11f, mutedText, true),
             matchWrap()
         )
-        page.addView(space(12))
+        val hero = card().apply {
+            orientation = LinearLayout.HORIZONTAL
+            gravity = Gravity.CENTER_VERTICAL
+            background = GradientDrawable(GradientDrawable.Orientation.TL_BR,
+                intArrayOf(Color.rgb(75, 12, 31), Color.rgb(24, 7, 14))).apply {
+                cornerRadius = dp(22).toFloat()
+                setStroke(dp(1), Color.rgb(150, 35, 61))
+            }
+        }
+        val detectiveArt = ImageView(this).apply {
+            setImageResource(R.drawable.ic_launcher_foreground)
+            scaleType = ImageView.ScaleType.FIT_CENTER
+            contentDescription = "Maskot detektif ZEIYAN"
+        }
+        hero.addView(detectiveArt, LinearLayout.LayoutParams(dp(104), dp(118)))
+        val heroCopy = LinearLayout(this).apply { orientation = LinearLayout.VERTICAL }
+        heroCopy.addView(label("CASE FILE • 001", 10f, accent, true))
+        heroCopy.addView(space(5))
+        heroCopy.addView(label("Halo, Detektif!", 21f, primaryText, true))
+        heroCopy.addView(space(5))
+        heroCopy.addView(label("Temukan risiko. Periksa bukti. Lindungi perangkat.", 12f, mutedText))
+        hero.addView(heroCopy, LinearLayout.LayoutParams(0, ViewGroup.LayoutParams.WRAP_CONTENT, 1f))
+        page.addView(hero, matchWrapWithTop(14))
+        page.addView(space(10))
         page.addView(
             label(
-                "Pemindai keamanan perangkat dan asisten AI dalam satu tempat.",
+                "Investigasi keamanan perangkat dimulai dari sini.",
                 16f,
                 primaryText,
                 false
@@ -228,7 +252,7 @@ class MainActivity : Activity() {
         val scanButton = actionButton(
             if (scanning) "MEMERIKSA..." else "JALANKAN PEMERIKSAAN LOKAL",
             accent,
-            Color.rgb(7, 24, 28)
+            Color.rgb(35, 5, 14)
         )
         scanButton.isEnabled = !scanning
         scanButton.setOnClickListener { runScan() }
@@ -248,7 +272,7 @@ class MainActivity : Activity() {
             if (assistantCloudConsent) "IZIN CHAT AI ONLINE AKTIF • CABUT IZIN"
             else "HUBUNGKAN + IZINKAN CHAT AI ONLINE",
             if (assistantCloudConsent) surfaceAlt else accent,
-            if (assistantCloudConsent) primaryText else Color.rgb(7, 24, 28)
+            if (assistantCloudConsent) primaryText else Color.rgb(35, 5, 14)
         )
         onlineConsentButton.setOnClickListener {
             setAssistantOnlineConsent(!assistantCloudConsent)
@@ -269,7 +293,7 @@ class MainActivity : Activity() {
             "Perluas pemeriksaan dengan memilih folder yang memang ingin diperiksa. Akses dibatasi pada pilihanmu dan bisa dicabut kapan saja.",
             13f, primaryText
         ))
-        val permissionCenterButton = actionButton("BUKA PUSAT PERIZINAN", accent, Color.rgb(7, 24, 28))
+        val permissionCenterButton = actionButton("BUKA PUSAT PERIZINAN", accent, Color.rgb(35, 5, 14))
         permissionCenterButton.setOnClickListener {
             startActivity(Intent(this, PermissionCenterActivity::class.java))
         }
@@ -357,7 +381,7 @@ class MainActivity : Activity() {
             isAllCaps = false
             textSize = 17f
             setTypeface(typeface, Typeface.BOLD)
-            setTextColor(Color.rgb(7, 24, 28))
+            setTextColor(Color.rgb(35, 5, 14))
             background = rounded(accent, 32)
             elevation = dp(8).toFloat()
             contentDescription = "Buka asisten ZEIYAN"
@@ -610,7 +634,7 @@ class MainActivity : Activity() {
         uploadButton = actionButton(
             if (uploadingReport) "MENGIRIM LAPORAN..." else "KIRIM RINGKASAN KE SERVER",
             if (reportUploadConsent && !uploadingReport) accent else surfaceAlt,
-            if (reportUploadConsent && !uploadingReport) Color.rgb(7, 24, 28) else mutedText
+            if (reportUploadConsent && !uploadingReport) Color.rgb(35, 5, 14) else mutedText
         )
         uploadButton.isEnabled = reportUploadConsent && !uploadingReport
         uploadButton.setOnClickListener {
@@ -828,7 +852,7 @@ class MainActivity : Activity() {
             }
         )
 
-        val sendButton = actionButton("KIRIM", accent, Color.rgb(7, 24, 28)).apply {
+        val sendButton = actionButton("KIRIM", accent, Color.rgb(35, 5, 14)).apply {
             minHeight = dp(58)
             textSize = 13f
             isEnabled = !assistantSending
@@ -946,7 +970,7 @@ class MainActivity : Activity() {
                 val bubble = LinearLayout(this).apply {
                     orientation = LinearLayout.VERTICAL
                     background = rounded(
-                        if (line.fromUser) Color.rgb(25, 63, 64) else surface,
+                        if (line.fromUser) Color.rgb(91, 17, 38) else surface,
                         12
                     )
                     setPadding(dp(14), dp(12), dp(14), dp(12))
@@ -1003,7 +1027,7 @@ class MainActivity : Activity() {
             text = if (enabled) "IZIN CHAT AI ONLINE AKTIF • CABUT IZIN"
             else "HUBUNGKAN + IZINKAN CHAT AI ONLINE"
             setBackgroundTintList(ColorStateList.valueOf(if (enabled) surfaceAlt else accent))
-            setTextColor(if (enabled) primaryText else Color.rgb(7, 24, 28))
+            setTextColor(if (enabled) primaryText else Color.rgb(35, 5, 14))
         }
         assistantStatusText = if (enabled) "MENGAKTIFKAN AKSES ONLINE..." else "MODE LOKAL • CHAT TIDAK DIKIRIM"
         assistantStatusLabel?.text = assistantStatusText
@@ -1100,7 +1124,7 @@ class MainActivity : Activity() {
                 intArrayOf(surfaceAlt, surface)
             ).apply {
                 cornerRadius = dp(18).toFloat()
-                setStroke(dp(1), Color.rgb(37, 57, 72))
+                setStroke(dp(1), Color.rgb(91, 31, 48))
             }
             setPadding(dp(16), dp(15), dp(16), dp(15))
         }
@@ -1130,7 +1154,7 @@ class MainActivity : Activity() {
             background = GradientDrawable().apply {
                 setColor(fill)
                 cornerRadius = dp(14).toFloat()
-                setStroke(dp(1), if (fill == accent) Color.rgb(133, 239, 220) else Color.rgb(42, 65, 80))
+                setStroke(dp(1), if (fill == accent) Color.rgb(255, 112, 137) else Color.rgb(111, 36, 57))
             }
             minHeight = dp(50)
             elevation = dp(2).toFloat()
