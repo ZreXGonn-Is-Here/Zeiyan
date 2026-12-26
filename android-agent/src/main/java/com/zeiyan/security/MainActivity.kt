@@ -1,10 +1,14 @@
 package com.zeiyan.security
 
+import android.animation.ValueAnimator
 import android.app.Activity
 import android.content.Intent
 import android.net.Uri
 import android.content.res.ColorStateList
+import android.graphics.Canvas
 import android.graphics.Color
+import android.graphics.Paint
+import android.graphics.RectF
 import android.graphics.Typeface
 import android.graphics.drawable.GradientDrawable
 import android.os.Bundle
@@ -12,6 +16,7 @@ import android.view.Gravity
 import android.view.View
 import android.view.ViewGroup
 import android.view.WindowManager
+import android.view.animation.LinearInterpolator
 import android.view.inputmethod.EditorInfo
 import android.widget.Button
 import android.widget.CheckBox
@@ -22,7 +27,101 @@ import android.widget.ScrollView
 import android.widget.TextView
 import java.util.concurrent.Executors
 
-private data class ChatLine(val fromUser: Boolean, val message: String)
+private data class ChatLine(
+    val fromUser: Boolean,
+    val message: String,
+    val isLoading: Boolean = false
+)
+
+private class ScanRingView(context: android.content.Context) : View(context) {
+    private val ringPaint = Paint(Paint.ANTI_ALIAS_FLAG).apply {
+        style = Paint.Style.STROKE
+        strokeWidth = 7f * resources.displayMetrics.density
+        strokeCap = Paint.Cap.ROUND
+        color = Color.rgb(45, 75, 88)
+    }
+    private val arcPaint = Paint(Paint.ANTI_ALIAS_FLAG).apply {
+        style = Paint.Style.STROKE
+        strokeWidth = 7f * resources.displayMetrics.density
+        strokeCap = Paint.Cap.ROUND
+        color = Color.rgb(109, 224, 203)
+    }
+    private val innerPaint = Paint(Paint.ANTI_ALIAS_FLAG).apply {
+        style = Paint.Style.STROKE
+        strokeWidth = 1.5f * resources.displayMetrics.density
+        color = Color.rgb(43, 75, 88)
+    }
+    private var rotation = 0f
+    private val animator = ValueAnimator.ofFloat(0f, 360f).apply {
+        duration = 1450L
+        repeatCount = ValueAnimator.INFINITE
+        interpolator = LinearInterpolator()
+        addUpdateListener {
+            rotation = it.animatedValue as Float
+            invalidate()
+        }
+    }
+
+    override fun onAttachedToWindow() {
+        super.onAttachedToWindow()
+        if (!animator.isStarted) animator.start()
+    }
+
+    override fun onDetachedFromWindow() {
+        animator.cancel()
+        super.onDetachedFromWindow()
+    }
+
+    override fun onDraw(canvas: Canvas) {
+        super.onDraw(canvas)
+        val density = resources.displayMetrics.density
+        val side = minOf(width, height).toFloat()
+        val radius = side * 0.37f
+        val cx = width / 2f
+        val cy = height / 2f
+        canvas.drawCircle(cx, cy, radius, ringPaint)
+        canvas.drawCircle(cx, cy, radius - 13f * density, innerPaint)
+        val bounds = RectF(cx - radius, cy - radius, cx + radius, cy + radius)
+        canvas.drawArc(bounds, rotation - 90f, 250f, false, arcPaint)
+        canvas.drawCircle(cx, cy, 4f * density, arcPaint)
+    }
+}
+
+private class LoadingDotsView(context: android.content.Context) : View(context) {
+    private val dotPaint = Paint(Paint.ANTI_ALIAS_FLAG).apply {
+        color = Color.rgb(109, 224, 203)
+    }
+    private var phase = 0f
+    private val animator = ValueAnimator.ofFloat(0f, 1f).apply {
+        duration = 900L
+        repeatCount = ValueAnimator.INFINITE
+        interpolator = LinearInterpolator()
+        addUpdateListener {
+            phase = it.animatedValue as Float
+            invalidate()
+        }
+    }
+
+    override fun onAttachedToWindow() {
+        super.onAttachedToWindow()
+        if (!animator.isStarted) animator.start()
+    }
+
+    override fun onDetachedFromWindow() {
+        animator.cancel()
+        super.onDetachedFromWindow()
+    }
+
+    override fun onDraw(canvas: Canvas) {
+        super.onDraw(canvas)
+        val density = resources.displayMetrics.density
+        for (i in 0..2) {
+            val offset = ((phase * 3f - i + 3f) % 3f) / 3f
+            dotPaint.alpha = (95 + 160 * (1f - kotlin.math.abs(offset - 0.5f) * 2f)).toInt()
+            canvas.drawCircle((8f + i * 13f) * density, height / 2f, 3.5f * density, dotPaint)
+        }
+    }
+}
 
 class MainActivity : Activity() {
     private val executor = Executors.newSingleThreadExecutor()
@@ -43,6 +142,7 @@ class MainActivity : Activity() {
     private var assistantStatusText = "MODE LOKAL • AI ONLINE BELUM DIPERIKSA"
     private var assistantStatusLabel: TextView? = null
     private var assistantSendButton: Button? = null
+    private var assistantConsentButton: Button? = null
     private var assistantMessagesContainer: LinearLayout? = null
     private var assistantChatScroll: ScrollView? = null
 
@@ -85,7 +185,7 @@ class MainActivity : Activity() {
         page.addView(space(12))
         page.addView(
             label(
-                "Pahami kondisi perangkat. Periksa risiko yang dapat diakses Android, lalu analisis teks kode yang kamu pilih sendiri.",
+                "Pemindai keamanan perangkat dan asisten AI dalam satu tempat.",
                 16f,
                 primaryText,
                 false
@@ -113,6 +213,16 @@ class MainActivity : Activity() {
             )
         )
         page.addView(intro, matchWrap())
+        if (scanning) {
+            val scanProgress = card()
+            scanProgress.gravity = Gravity.CENTER_HORIZONTAL
+            scanProgress.addView(ScanRingView(this), LinearLayout.LayoutParams(dp(132), dp(132)))
+            scanProgress.addView(space(8))
+            scanProgress.addView(label("MEMERIKSA PERANGKAT", 13f, accent, true))
+            scanProgress.addView(space(4))
+            scanProgress.addView(label("Menganalisis konfigurasi dan indikator lokal...", 11f, mutedText))
+            page.addView(scanProgress, matchWrapWithTop(12))
+        }
         addAnalysisPipeline(page)
 
         val scanButton = actionButton(
@@ -134,15 +244,23 @@ class MainActivity : Activity() {
         }
         page.addView(fileButton, matchWrapWithTop(8))
 
-        val serverButton = actionButton(
-            "KONEKSI ONLINE (OPSIONAL)",
-            surfaceAlt,
-            primaryText
+        val onlineConsentButton = actionButton(
+            if (assistantCloudConsent) "IZIN CHAT AI ONLINE AKTIF • CABUT IZIN"
+            else "HUBUNGKAN + IZINKAN CHAT AI ONLINE",
+            if (assistantCloudConsent) surfaceAlt else accent,
+            if (assistantCloudConsent) primaryText else Color.rgb(7, 24, 28)
         )
-        serverButton.setOnClickListener {
+        onlineConsentButton.setOnClickListener {
+            setAssistantOnlineConsent(!assistantCloudConsent)
+        }
+        assistantConsentButton = onlineConsentButton
+        page.addView(onlineConsentButton, matchWrapWithTop(10))
+
+        val serverSettingsButton = actionButton("PENGATURAN SERVER", surfaceAlt, primaryText)
+        serverSettingsButton.setOnClickListener {
             startActivity(Intent(this, ServerSettingsActivity::class.java))
         }
-        page.addView(serverButton, matchWrapWithTop(8))
+        page.addView(serverSettingsButton, matchWrapWithTop(7))
 
         val permissionCard = card()
         permissionCard.addView(label("PUSAT PERIZINAN & AKSES", 12f, accent, true))
@@ -156,11 +274,6 @@ class MainActivity : Activity() {
             startActivity(Intent(this, PermissionCenterActivity::class.java))
         }
         permissionCard.addView(permissionCenterButton, matchWrapWithTop(9))
-        val serverAccessButton = actionButton("KELOLA KONEKSI ONLINE", surfaceAlt, primaryText)
-        serverAccessButton.setOnClickListener {
-            startActivity(Intent(this, ServerSettingsActivity::class.java))
-        }
-        permissionCard.addView(serverAccessButton, matchWrapWithTop(7))
         page.addView(permissionCard, matchWrapWithTop(12))
 
         val codeButton = actionButton(
@@ -637,52 +750,25 @@ class MainActivity : Activity() {
         panel.addView(space(7))
         panel.addView(
             label(
-                "Tanpa persetujuan online, chat tetap lokal. Saat dicentang, pertanyaan dan ringkasan keamanan dikirim ke server serta penyedia AI. Koneksi pertama membuat sesi Guest acak yang berlaku 30 hari; alamat IP dipakai sementara untuk pembatasan laju. APK/file mentah, source code, daftar paket, dan hash tidak dimasukkan ke konteks. Token autentikasi hanya dikirim ke server melalui header dan tidak diteruskan ke provider AI. Endpoint ZEIYAN tidak menyimpan riwayat chat; kebijakan penyedia tetap berlaku. Operator server dapat mengaktifkan failover; jika aktif, pertanyaan dan ringkasan keamanan dapat diteruskan ke penyedia AI cadangan yang dikonfigurasi. Jangan kirim sandi, OTP, atau data pribadi.",
+                "Saat diizinkan, pesan dan ringkasan keamanan dikirim ke server ZEIYAN serta penyedia AI. Server ZEIYAN tidak menyimpan riwayat chat. Jangan kirim sandi, OTP, atau data pribadi.",
                 10f,
                 mutedText
             ),
             matchWrap()
         )
 
-        val cloudConsentBox = CheckBox(this).apply {
-            text = "IZINKAN CHAT AI ONLINE UNTUK SESI INI"
-            textSize = 10f
-            setTextColor(primaryText)
-            buttonTintList = ColorStateList.valueOf(accent)
-            isChecked = assistantCloudConsent
-            setOnCheckedChangeListener { _, checked ->
-                assistantCloudConsent = checked
-                if (!checked) {
-                    assistantStatusText = "MODE LOKAL • CHAT TIDAK DIKIRIM"
-                    assistantStatusLabel?.text = assistantStatusText
-                } else {
-                    assistantStatusText = "MENGAKTIFKAN AKSES ONLINE..."
-                    assistantStatusLabel?.text = assistantStatusText
-                    executor.execute {
-                        val result = runCatching {
-                            ZeiyanBackendApi.health(this@MainActivity).also {
-                                ZeiyanBackendApi.ensureGuestSession(this@MainActivity)
-                            }
-                        }
-                        runOnUiThread {
-                            if (!assistantCloudConsent) return@runOnUiThread
-                            val health = result.getOrNull()
-                            assistantStatusText = when {
-                                result.isFailure -> "SERVER TIDAK TERJANGKAU • MODE LOKAL TETAP SIAP"
-                                health?.optBoolean("aiEnabled", false) == true -> {
-                                    val provider = health.optString("aiProvider", "cloud").uppercase(java.util.Locale.ROOT)
-                                    val failover = if (health.optBoolean("aiProviderFailover", false)) " • FAILOVER AKTIF" else ""
-                                    "$provider TERKONFIGURASI$failover • SIAP DITES"
-                                }
-                                else -> "TERHUBUNG • PROVIDER AI BELUM DIKONFIGURASI"
-                            }
-                            assistantStatusLabel?.text = assistantStatusText
-                        }
-                    }
-                }
-            }
-        }
-        panel.addView(cloudConsentBox, matchWrapWithTop(4))
+        panel.addView(
+            label(
+                if (assistantCloudConsent) "IZIN ONLINE AKTIF • Pesan dikirim ke AI saat kamu menekan Kirim."
+                else "MODE LOKAL • Aktifkan izin dari tombol utama untuk memakai AI online.",
+                10f,
+                if (assistantCloudConsent) accent else mutedText,
+                true
+            ),
+            matchWrapWithTop(6)
+        )
+
+
 
         val transcriptScroll = ScrollView(this).apply {
             isFillViewport = true
@@ -765,7 +851,7 @@ class MainActivity : Activity() {
                 ZeiyanChatTurn(if (line.fromUser) "user" else "assistant", line.message)
             }
             val securityContext = buildAssistantSecurityContext()
-            val pendingLine = ChatLine(false, "Menghubungi AI online...")
+            val pendingLine = ChatLine(false, "", isLoading = true)
             chatLines += pendingLine
             assistantSending = true
             assistantStatusText = "AI ONLINE • SEDANG MEMPROSES"
@@ -868,7 +954,12 @@ class MainActivity : Activity() {
                     )
                 )
                 bubble.addView(space(3))
-                bubble.addView(label(line.message, 12f, primaryText))
+                if (line.isLoading) {
+                    bubble.addView(label("ZEIYAN SEDANG MENYIAPKAN JAWABAN", 9f, mutedText, true))
+                    bubble.addView(LoadingDotsView(this), LinearLayout.LayoutParams(dp(48), dp(18)))
+                } else {
+                    bubble.addView(label(line.message, 12f, primaryText))
+                }
                 container.addView(
                     bubble,
                     matchWrapWithTop(6).apply { width = ViewGroup.LayoutParams.MATCH_PARENT }
@@ -898,6 +989,44 @@ class MainActivity : Activity() {
         )
         adaptiveScanPlan = AdaptiveScanPlanner.build(currentReport, apkReviewContext)
         render()
+    }
+
+    private fun setAssistantOnlineConsent(enabled: Boolean) {
+        assistantCloudConsent = enabled
+        assistantConsentButton?.apply {
+            text = if (enabled) "IZIN CHAT AI ONLINE AKTIF • CABUT IZIN"
+            else "HUBUNGKAN + IZINKAN CHAT AI ONLINE"
+            setBackgroundTintList(ColorStateList.valueOf(if (enabled) surfaceAlt else accent))
+            setTextColor(if (enabled) primaryText else Color.rgb(7, 24, 28))
+        }
+        assistantStatusText = if (enabled) "MENGAKTIFKAN AKSES ONLINE..." else "MODE LOKAL • CHAT TIDAK DIKIRIM"
+        assistantStatusLabel?.text = assistantStatusText
+        if (!enabled) {
+            refreshAssistantMessages()
+            return
+        }
+        executor.execute {
+            val result = runCatching {
+                ZeiyanBackendApi.health(this@MainActivity).also {
+                    ZeiyanBackendApi.ensureGuestSession(this@MainActivity)
+                }
+            }
+            runOnUiThread {
+                if (!assistantCloudConsent) return@runOnUiThread
+                val health = result.getOrNull()
+                assistantStatusText = when {
+                    result.isFailure -> "SERVER TIDAK TERJANGKAU • MODE LOKAL TETAP SIAP"
+                    health?.optBoolean("aiEnabled", false) == true -> {
+                        val provider = health.optString("aiProvider", "cloud").uppercase(java.util.Locale.ROOT)
+                        val failover = if (health.optBoolean("aiProviderFailover", false)) " • FAILOVER AKTIF" else ""
+                        "$provider TERKONFIGURASI$failover • SIAP"
+                    }
+                    else -> "TERHUBUNG • PROVIDER AI BELUM DIKONFIGURASI"
+                }
+                assistantStatusLabel?.text = assistantStatusText
+            }
+        }
+        refreshAssistantMessages()
     }
 
     private fun runScan() {
@@ -960,7 +1089,13 @@ class MainActivity : Activity() {
     private fun card(): LinearLayout {
         return LinearLayout(this).apply {
             orientation = LinearLayout.VERTICAL
-            background = rounded(surface, 18)
+            background = GradientDrawable(
+                GradientDrawable.Orientation.TOP_BOTTOM,
+                intArrayOf(surfaceAlt, surface)
+            ).apply {
+                cornerRadius = dp(18).toFloat()
+                setStroke(dp(1), Color.rgb(37, 57, 72))
+            }
             setPadding(dp(16), dp(15), dp(16), dp(15))
         }
     }
@@ -986,8 +1121,13 @@ class MainActivity : Activity() {
             isAllCaps = false
             textSize = 13f
             setTextColor(textColor)
-            setBackgroundTintList(ColorStateList.valueOf(fill))
-            minHeight = dp(48)
+            background = GradientDrawable().apply {
+                setColor(fill)
+                cornerRadius = dp(14).toFloat()
+                setStroke(dp(1), if (fill == accent) Color.rgb(133, 239, 220) else Color.rgb(42, 65, 80))
+            }
+            minHeight = dp(50)
+            elevation = dp(2).toFloat()
         }
     }
 
