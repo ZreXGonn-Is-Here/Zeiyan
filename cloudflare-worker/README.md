@@ -21,17 +21,18 @@ Required secret (set in the Cloudflare Worker environment; never commit it):
 
 Configured variable:
 
-- `GEMINI_MODEL`: currently `gemini-helium`.
+- `GEMINI_MODEL`: primary model; configured as `gemini-3.6-flash` and must be accessible to this API key.
+- `GEMINI_FALLBACK_MODELS`: optional comma-separated fallback preference. A fallback is attempted only if Google's `models.list` confirms `generateContent` support for the current API key.
 
 Optional variable:
 
 - `GEMINI_THINKING_LEVEL`: `LOW`, `MEDIUM`, `HIGH`, or `XHIGH`; defaults to `LOW` for supported Gemini models.
 
-The Worker retries a transient provider failure once within a bounded total request budget. It does not send user conversations to a second provider. Errors returned to the app are sanitized; diagnostic logs include request ID, model, attempt, stage, elapsed time, and upstream HTTP status where available. Never log API keys, bearer tokens, or full conversation contents.
+The Worker retries transient failures with bounded exponential backoff and jitter, then queries Google `models.list` and attempts up to two fallback models actually exposed to this API key. It never assumes a documented model ID is available to the key. A per-isolate circuit breaker temporarily skips a model after repeated failures; it is best-effort and is not shared globally across Worker isolates. The total request budget is bounded. Errors returned to the app are sanitized; logs include request ID, model, attempt, stage, elapsed time, and upstream HTTP status where available. Never log API keys, bearer tokens, or full conversation contents.
 
 ## Routes
 
-- `GET /health`: service and configuration status. `aiEnabled` means the secret exists; it does not prove that the provider is reachable.
+- `GET /health`: service and configuration status. `aiEnabled` / `aiConfigured` mean the secret exists; `aiReadiness: "not_probed"` makes clear that health does not call the provider and does not prove inference availability.
 - `POST /v1/guest`: creates a 30-day Guest session. The raw bearer token is returned once; only its SHA-256 digest is stored.
 - `GET /v1/device/session`: validates the current device session.
 - `POST /v1/device/revoke`: revokes the current session.
