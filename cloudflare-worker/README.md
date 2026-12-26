@@ -1,19 +1,67 @@
-# ZEIYAN Cloudflare Worker (migration candidate)
+# ZEIYAN Cloudflare API
 
-This directory is a new backend implementation. It does not replace the current Termux server until the Android client has been migrated and device tests pass.
+This directory contains the Cloudflare Workers backend used by the Android app.
 
-## Cloudflare setup
-1. Create D1 database named `zeiyan-db`.
-2. Copy its database ID into `wrangler.toml` (replace the placeholder).
-3. Apply schema: `npx wrangler d1 migrations apply zeiyan-db --remote`.
-4. Add secret: `npx wrangler secret put GEMINI_API_KEY`.
-5. Deploy: `npx wrangler deploy`.
+## Production deployment
 
-## Important
-- Keep `GEMINI_API_KEY` as a Worker secret; never put it in Android or Git.
-- Guest tokens are random bearer credentials; only SHA-256 digests are stored in D1.
-- Reports expire after 7 days; sessions expire after 30 days.
-- Device scanning remains local. Only consented, normalized reports are uploaded.
-- The source-code analysis route intentionally returns 501 until the existing static analyzer is ported and tested. Do not advertise it as available in this migration candidate.
-- Configure D1 binding `DB` using the database ID from your Cloudflare dashboard.
-- This candidate has not yet been deployed or tested against the user's Cloudflare account.
+- Worker: `zeiyan-api`
+- Entry point: `src/index.mjs`
+- Deployment root: `cloudflare-worker/`
+- Deploy command: `npx wrangler deploy`
+- Public base URL: `https://zeiyan-api.zoldiakmolin.workers.dev`
+- D1 binding: `DB` → `zeiyan-db`
+
+Cloudflare's Git integration must use the `cloudflare-worker-migration` branch and `cloudflare-worker` as its root directory. Keep the Wrangler file as the configuration source of truth.
+
+## Runtime configuration
+
+Required secret (set in the Cloudflare Worker environment; never commit it):
+
+- `GEMINI_API_KEY`: API key created for the Google AI Studio project.
+
+Configured variable:
+
+- `GEMINI_MODEL`: currently `gemini-helium`.
+
+Optional variable:
+
+- `GEMINI_THINKING_LEVEL`: `LOW`, `MEDIUM`, `HIGH`, or `XHIGH`; defaults to `LOW` for supported Gemini models.
+
+The Worker retries a transient provider failure once within a bounded total request budget. It does not send user conversations to a second provider. Errors returned to the app are sanitized; diagnostic logs include request ID, model, attempt, stage, elapsed time, and upstream HTTP status where available. Never log API keys, bearer tokens, or full conversation contents.
+
+## Routes
+
+- `GET /health`: service and configuration status. `aiEnabled` means the secret exists; it does not prove that the provider is reachable.
+- `POST /v1/guest`: creates a 30-day Guest session. The raw bearer token is returned once; only its SHA-256 digest is stored.
+- `GET /v1/device/session`: validates the current device session.
+- `POST /v1/device/revoke`: revokes the current session.
+- `POST /v1/analyze`: deterministic analysis of a normalized Android scan.
+- `POST /v1/analyst/plan`: deterministic follow-up recommendations; it does not call generative AI.
+- `POST /v1/reports`, `GET /v1/reports`, `GET /v1/reports/:id`, `DELETE /v1/reports/:id`: consented report storage and retrieval.
+- `POST /v1/chat`: consent-gated online chat through the configured Gemini model. Chat transcripts are not stored by this Worker.
+- `POST /v1/analyze-code`: static text-rule analysis of source code explicitly submitted by the user; not a malware verdict.
+
+## Data and safety boundaries
+
+- Device scanning is performed locally by the Android app. The Worker only analyzes data explicitly submitted to its endpoints.
+- Reports contain normalized device facts and findings, not APKs or raw personal files. Reports expire after seven days.
+- Guest sessions expire after 30 days.
+- Online chat requires explicit consent. Recent chat messages and a minimized security context are sent to the configured AI provider. The Worker does not persist chat transcripts.
+- AI output is advisory. Neither a score nor a text-rule match proves that a device is infected or clean.
+- The API key remains in the Worker secret store and must never be placed in Android source, Git, logs, or chat.
+
+## Observability
+
+Workers Logs are enabled in `wrangler.toml` for persisted invocation and custom logs. The free Cloudflare plan has a daily log-ingestion allowance; avoid adding high-volume or sensitive payload logging.
+
+## Deployment verification
+
+After a deployment, verify in this order:
+
+1. The Cloudflare deployment reports success for the intended branch and root directory.
+2. `GET /health` returns `status: "ok"`.
+3. A consented Guest session can be created.
+4. A consented chat returns a provider response. A successful health check or Guest session does not establish AI availability.
+5. Inspect the matching request ID in Workers Logs only if the chat test fails.
+
+Do not repeat successful setup steps when investigating a later-stage failure. Diagnose the specific failing route and stage.
