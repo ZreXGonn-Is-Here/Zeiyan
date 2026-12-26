@@ -142,7 +142,7 @@ async function gemini(env, request, requestId) {
           await new Promise(resolve=>setTimeout(resolve,Math.min(500,Math.max(0,totalBudgetMs-(Date.now()-totalStartedAt)))));
           continue;
         }
-        const code=status===429?"ai_provider_rate_limited":status===401||status===403?"ai_provider_auth_failed":status===404?"ai_provider_model_unavailable":status===400||status===422?"ai_provider_bad_request":"ai_provider_request_failed";
+        const code=status===429?"ai_provider_rate_limited":status===401||status===403?"ai_provider_auth_failed":status===404?"ai_provider_model_unavailable":status===400||status===422?"ai_provider_bad_request":[408,425,500,502,503,504].includes(status)?"ai_provider_temporarily_unavailable":"ai_provider_request_failed";
         throw Object.assign(new Error(code),{status:status===429?503:status===401||status===403?502:status===404?502:status===400||status===422?400:502,diagnostic:lastDiagnostic});
       }
       const reply=data.candidates?.[0]?.content?.parts?.map(p=>p.text||"").join("").trim();
@@ -269,7 +269,7 @@ export default {
     try { return await route(request,env,requestId); }
     catch(e) {
       const status=Number.isInteger(e.status)?e.status:500;
-      const known=new Set(["ai_provider_timeout","ai_provider_unreachable","ai_provider_auth_failed","ai_provider_rate_limited","ai_provider_request_failed","ai_provider_model_unavailable","ai_provider_bad_request","ai_provider_empty_response","ai_provider_not_configured"]);
+      const known=new Set(["ai_provider_timeout","ai_provider_unreachable","ai_provider_temporarily_unavailable","ai_provider_auth_failed","ai_provider_rate_limited","ai_provider_request_failed","ai_provider_model_unavailable","ai_provider_bad_request","ai_provider_empty_response","ai_provider_not_configured"]);
       const code=known.has(e.message)?e.message:status>=500?"internal_error":e.message||"request_failed";
       if(status>=500)console.error("request_failed",{requestId,code,diagnostic:e.diagnostic||null});
       return json({error:code,requestId,...(e.diagnostic?{diagnostic:e.diagnostic}:{})},status);
