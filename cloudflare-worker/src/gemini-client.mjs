@@ -104,7 +104,7 @@ async function callModel(args) {
         break;
       }
       recordSuccess(model);
-      return {ok:true,result:{reply,provider:"gemini",model,attempts:attempt}};
+      return {ok:true,result:{reply,finishReason:data.candidates?.[0]?.finishReason||"UNKNOWN",provider:"gemini",model,attempts:attempt}};
     } catch (error) {
       if (error?.message?.startsWith("ai_provider_")) { lastError=error; break; }
       const timeout = error?.name==="AbortError" || error?.name==="TimeoutError";
