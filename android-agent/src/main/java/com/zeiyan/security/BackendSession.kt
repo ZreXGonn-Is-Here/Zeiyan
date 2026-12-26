@@ -24,6 +24,8 @@ object BackendSession {
     private const val TOKEN_IV = "token_iv"
     private const val TOKEN_VALUE = "token_value"
     private const val BASE_URL = "base_url"
+    private const val DEFAULT_BASE_URL = "https://zeiyan-api.zoldiakmolin.workers.dev"
+    private const val LEGACY_DEFAULT_BASE_URL = "http://localhost:8787"
 
     fun save(context: Context, baseUrl: String, token: String) {
         val cipher = Cipher.getInstance("AES/GCM/NoPadding")
@@ -52,8 +54,30 @@ object BackendSession {
         }
     }
 
-    fun baseUrl(context: Context): String =
-        prefs(context).getString(BASE_URL, "http://localhost:8787") ?: "http://localhost:8787"
+    /**
+     * Uses the deployed HTTPS API by default. Migrate the old localhost default
+     * once and discard its token because a guest token is scoped to its server.
+     * Explicit non-default server URLs remain untouched.
+     */
+    fun baseUrl(context: Context): String {
+        val store = prefs(context)
+        val saved = store.getString(BASE_URL, null)
+        return when {
+            saved == null -> {
+                store.edit().putString(BASE_URL, DEFAULT_BASE_URL).apply()
+                DEFAULT_BASE_URL
+            }
+            saved.trimEnd('/') == LEGACY_DEFAULT_BASE_URL -> {
+                store.edit()
+                    .putString(BASE_URL, DEFAULT_BASE_URL)
+                    .remove(TOKEN_IV)
+                    .remove(TOKEN_VALUE)
+                    .apply()
+                DEFAULT_BASE_URL
+            }
+            else -> saved
+        }
+    }
 
     fun hasSession(context: Context): Boolean = token(context) != null
 
