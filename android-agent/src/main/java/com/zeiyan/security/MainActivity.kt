@@ -5,6 +5,7 @@ import android.app.Activity
 import android.content.Intent
 import android.net.Uri
 import android.content.res.ColorStateList
+import android.graphics.BitmapFactory
 import android.graphics.Canvas
 import android.graphics.Color
 import android.graphics.Paint
@@ -193,9 +194,9 @@ class MainActivity : Activity() {
             }
         }
         val detectiveArt = ImageView(this).apply {
-            setImageResource(R.drawable.ic_launcher_foreground)
-            scaleType = ImageView.ScaleType.FIT_CENTER
-            contentDescription = "Maskot detektif ZEIYAN"
+            setImageBitmap(loadAssetBitmap("conan-main.png"))
+            scaleType = ImageView.ScaleType.CENTER_CROP
+            contentDescription = "Ilustrasi Conan pada dashboard ZEIYAN"
         }
         hero.addView(detectiveArt, LinearLayout.LayoutParams(dp(104), dp(118)))
         val heroCopy = LinearLayout(this).apply { orientation = LinearLayout.VERTICAL }
@@ -240,6 +241,12 @@ class MainActivity : Activity() {
         if (scanning) {
             val scanProgress = card()
             scanProgress.gravity = Gravity.CENTER_HORIZONTAL
+            val scanArt = ImageView(this).apply {
+                setImageBitmap(loadAssetBitmap("conan-scan.png"))
+                scaleType = ImageView.ScaleType.FIT_CENTER
+                contentDescription = "Ilustrasi Conan pada halaman pemindai"
+            }
+            scanProgress.addView(scanArt, LinearLayout.LayoutParams(dp(118), dp(142)))
             scanProgress.addView(ScanRingView(this), LinearLayout.LayoutParams(dp(132), dp(132)))
             scanProgress.addView(space(8))
             scanProgress.addView(label("MEMERIKSA PERANGKAT", 13f, accent, true))
@@ -748,6 +755,14 @@ class MainActivity : Activity() {
             orientation = LinearLayout.HORIZONTAL
             gravity = Gravity.CENTER_VERTICAL
         }
+        val chatArt = ImageView(this).apply {
+            setImageBitmap(loadAssetBitmap("conan-chat.png"))
+            scaleType = ImageView.ScaleType.CENTER_CROP
+            contentDescription = "Ilustrasi Conan pada AI chat"
+        }
+        header.addView(chatArt, LinearLayout.LayoutParams(dp(54), dp(54)).apply {
+            marginEnd = dp(10)
+        })
         val heading = LinearLayout(this).apply {
             orientation = LinearLayout.VERTICAL
         }
@@ -1115,6 +1130,11 @@ class MainActivity : Activity() {
         }
         startActivity(Intent.createChooser(intent, "Bagikan laporan ZEIYAN"))
     }
+
+    private fun loadAssetBitmap(fileName: String) =
+        runCatching {
+            assets.open(fileName).use { BitmapFactory.decodeStream(it) }
+        }.getOrNull()
 
     private fun card(): LinearLayout {
         return LinearLayout(this).apply {
