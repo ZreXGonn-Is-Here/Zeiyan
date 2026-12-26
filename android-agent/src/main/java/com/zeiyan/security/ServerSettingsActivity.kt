@@ -84,12 +84,12 @@ class ServerSettingsActivity : Activity() {
             setPadding(dp(12), dp(12), dp(12), dp(12))
         }
         advancedPanel.addView(text("ALAMAT SERVER", 11f, muted, true), match())
-        serverInput = field("http://localhost:8787", InputType.TYPE_CLASS_TEXT or InputType.TYPE_TEXT_VARIATION_URI)
+        serverInput = field("https://zeiyan-api.zoldiakmolin.workers.dev", InputType.TYPE_CLASS_TEXT or InputType.TYPE_TEXT_VARIATION_URI)
         serverInput.setText(BackendSession.baseUrl(this))
         advancedPanel.addView(serverInput, matchTop(6))
         advancedPanel.addView(
             text(
-                "Gunakan alamat bawaan untuk server Termux di HP yang sama. Server internet wajib memakai HTTPS. Mengganti alamat server akan menghapus sesi lokal saat ini.",
+                "Alamat bawaan memakai Cloudflare Worker resmi ZEIYAN. Jika memakai server Termux di perangkat yang sama, isi http://localhost:8787 secara manual. Server jarak jauh wajib memakai HTTPS. Mengganti alamat server akan menghapus sesi lokal saat ini.",
                 12f,
                 warning
             ),
