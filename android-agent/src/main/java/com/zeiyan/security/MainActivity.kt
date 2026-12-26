@@ -889,7 +889,7 @@ class MainActivity : Activity() {
                         input.setSelection(input.text?.length ?: 0)
                         chatLines += ChatLine(
                             false,
-                            "Pesan belum berhasil dijawab oleh AI online: $reason\\n\\nKoneksi online dan izin tetap aktif. Pesanmu dikembalikan ke kolom ketik agar bisa dicoba lagi."
+                            "Pesan belum berhasil dijawab oleh AI online: $reason\n\nKoneksi online dan izin tetap aktif. Pesanmu dikembalikan ke kolom ketik agar bisa dicoba lagi."
                         )
                     }
                     assistantSending = false
