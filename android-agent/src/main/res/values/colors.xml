@@ -1,9 +1,9 @@
 <?xml version="1.0" encoding="utf-8"?>
 <resources>
-    <color name="zeiyan_background">#0A111A</color>
-    <color name="zeiyan_surface">#121E2A</color>
-    <color name="zeiyan_accent">#6DE0CB</color>
-    <color name="zeiyan_text">#EAF1F7</color>
-    <color name="zeiyan_muted">#94A8B9</color>
-    <color name="zeiyan_icon_background">#080D20</color>
+    <color name="zeiyan_background">#0A0509</color>
+    <color name="zeiyan_surface">#1C0C13</color>
+    <color name="zeiyan_accent">#FF2D4E</color>
+    <color name="zeiyan_text">#FFEFF2</color>
+    <color name="zeiyan_muted">#BE97A3</color>
+    <color name="zeiyan_icon_background">#16070D</color>
 </resources>
