@@ -5,4 +5,5 @@
     <color name="zeiyan_accent">#6DE0CB</color>
     <color name="zeiyan_text">#EAF1F7</color>
     <color name="zeiyan_muted">#94A8B9</color>
+    <color name="zeiyan_icon_background">#080D20</color>
 </resources>
