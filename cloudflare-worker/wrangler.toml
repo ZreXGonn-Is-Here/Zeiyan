@@ -8,7 +8,8 @@ database_name = "zeiyan-db"
 database_id = "3562581b-8c8a-40d6-9da9-6031bd34f776"
 
 [vars]
-GEMINI_MODEL = "gemini-helium"
+GEMINI_MODEL = "gemini-3.6-flash"
+GEMINI_FALLBACK_MODELS = "gemini-3.5-flash-lite"
 
 [observability]
 enabled = true
