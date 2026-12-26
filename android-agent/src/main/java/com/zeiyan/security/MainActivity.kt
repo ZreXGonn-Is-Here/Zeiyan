@@ -781,8 +781,14 @@ class MainActivity : Activity() {
                     if (chatLines.lastOrNull() == pendingLine) chatLines.removeAt(chatLines.lastIndex)
                     val onlineReply = result.getOrNull()?.optString("reply")?.trim().orEmpty()
                     if (result.isSuccess && onlineReply.isNotEmpty()) {
-                        assistantStatusText = "AI ONLINE • RESPONS DITERIMA"
-                assistantStatusLabel?.text = assistantStatusText
+                        val provider = result.getOrNull()?.optString("provider", "AI")?.uppercase(java.util.Locale.ROOT) ?: "AI"
+                        val model = result.getOrNull()?.optString("model", "")?.take(48).orEmpty()
+                        assistantStatusText = if (model.isNotBlank()) {
+                            "AI ONLINE • RESPONS DITERIMA • $provider / $model"
+                        } else {
+                            "AI ONLINE • RESPONS DITERIMA • $provider"
+                        }
+                        assistantStatusLabel?.text = assistantStatusText
                         chatLines += ChatLine(false, onlineReply)
                     } else {
                         assistantStatusText = "AI ONLINE TIDAK TERSEDIA • MODE LOKAL"
