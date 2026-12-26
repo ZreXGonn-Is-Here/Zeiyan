@@ -8,4 +8,8 @@ database_name = "zeiyan-db"
 database_id = "3562581b-8c8a-40d6-9da9-6031bd34f776"
 
 [vars]
-GEMINI_MODEL = "gemini-4-hydrogen"
+GEMINI_MODEL = "gemini-helium"
+
+[observability]
+enabled = true
+head_sampling_rate = 1
