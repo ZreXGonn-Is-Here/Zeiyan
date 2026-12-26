@@ -138,6 +138,7 @@ export async function generateGeminiReply(env,request,requestId,options={}) {
   const first=await callModel({model:primary,key,requestBody,fetchImpl,requestId,startedAt,deadline,maxAttempts:2});
   if(first.ok) return {...first.result,fallbackUsed:false};
   let lastError=first.error;
+  if(lastError && !lastError.retryable) throw lastError;
   if(Date.now()>=deadline) throw lastError||Object.assign(new Error("ai_provider_timeout"),{status:504});
   const discovered=await listAccessibleModels(key,fetchImpl,requestId,startedAt);
   for(const model of orderFallbacks(discovered,primary,configured)) {
