@@ -114,6 +114,19 @@ val verifyZeiyanFeatureRegistry by tasks.registering {
             if (!manifest.contains(".$activity")) errors += "Activity $activity belum terdaftar di AndroidManifest.xml"
         }
 
+        val backendSource = file(packagePath + "BackendSession.kt")
+        if (!backendSource.exists()) {
+            errors += "BackendSession.kt tidak ditemukan."
+        } else {
+            val backendText = backendSource.readText()
+            if (!backendText.contains("https://zeiyan-api.zoldiakmolin.workers.dev")) {
+                errors += "Alamat API Cloudflare Worker belum menjadi alamat bawaan Android."
+            }
+            if (!backendText.contains("/v1/chat") || !backendText.contains("privacyNoticeVersion")) {
+                errors += "Kontrak chat online Android belum terdeteksi."
+            }
+        }
+
         if (errors.isNotEmpty()) {
             throw GradleException("ZEIYAN feature registry validation gagal:\n- " + errors.joinToString("\n- "))
         }
