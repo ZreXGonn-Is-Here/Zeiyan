@@ -341,9 +341,12 @@ class MainActivity : Activity() {
         )
 
         val assistantPanel = createAssistantPanel()
-        val panelWidth = minOf(dp(360), resources.displayMetrics.widthPixels - dp(32))
-        val panelParams = FrameLayout.LayoutParams(panelWidth, dp(500), Gravity.END or Gravity.BOTTOM).apply {
-            rightMargin = dp(16)
+        val panelWidth = minOf(dp(520), resources.displayMetrics.widthPixels - dp(24))
+        val panelHeight = minOf(dp(620), resources.displayMetrics.heightPixels - dp(150))
+        val panelParams = FrameLayout.LayoutParams(panelWidth, panelHeight, Gravity.CENTER).apply {
+            leftMargin = dp(12)
+            rightMargin = dp(12)
+            topMargin = dp(12)
             bottomMargin = dp(88)
         }
         root.addView(assistantPanel, panelParams)
@@ -726,7 +729,7 @@ class MainActivity : Activity() {
         }
         heading.addView(label("ZEIYAN ASSISTANT", 14f, accent, true))
         heading.addView(space(3))
-        val statusLabel = label(assistantStatusText, 9f, mutedText, true)
+        val statusLabel = label(assistantStatusText, 11f, mutedText, true)
         heading.addView(statusLabel)
         assistantStatusLabel = statusLabel
         header.addView(
@@ -773,12 +776,12 @@ class MainActivity : Activity() {
         val transcriptScroll = ScrollView(this).apply {
             isFillViewport = true
             clipToPadding = false
-            background = rounded(surfaceAlt, 12)
-            setPadding(dp(7), dp(7), dp(7), dp(7))
+            background = rounded(surfaceAlt, 14)
+            setPadding(dp(10), dp(10), dp(10), dp(10))
         }
         val transcript = LinearLayout(this).apply {
             orientation = LinearLayout.VERTICAL
-            setPadding(dp(3), dp(3), dp(3), dp(3))
+            setPadding(dp(5), dp(5), dp(5), dp(5))
         }
         transcriptScroll.addView(
             transcript,
@@ -810,24 +813,24 @@ class MainActivity : Activity() {
             filters = arrayOf(android.text.InputFilter.LengthFilter(2000))
             setHintTextColor(mutedText)
             setTextColor(primaryText)
-            textSize = 13f
-            minLines = 1
-            maxLines = 2
+            textSize = 16f
+            minLines = 2
+            maxLines = 4
             imeOptions = EditorInfo.IME_ACTION_SEND
             setSingleLine(false)
-            setPadding(dp(11), dp(8), dp(11), dp(8))
+            setPadding(dp(14), dp(12), dp(14), dp(12))
             background = rounded(surfaceAlt, 11)
         }
         composer.addView(
             input,
-            LinearLayout.LayoutParams(0, dp(48), 1f).apply {
-                marginEnd = dp(7)
+            LinearLayout.LayoutParams(0, dp(62), 1f).apply {
+                marginEnd = dp(8)
             }
         )
 
         val sendButton = actionButton("KIRIM", accent, Color.rgb(7, 24, 28)).apply {
-            minHeight = dp(48)
-            textSize = 11f
+            minHeight = dp(58)
+            textSize = 13f
             isEnabled = !assistantSending
         }
         assistantSendButton = sendButton
@@ -904,7 +907,7 @@ class MainActivity : Activity() {
         }
         composer.addView(
             sendButton,
-            LinearLayout.LayoutParams(ViewGroup.LayoutParams.WRAP_CONTENT, dp(48))
+            LinearLayout.LayoutParams(ViewGroup.LayoutParams.WRAP_CONTENT, dp(62))
         )
         panel.addView(composer, matchWrap())
         refreshAssistantMessages()
@@ -930,7 +933,7 @@ class MainActivity : Activity() {
             container.addView(
                 label(
                     "Halo! Tanyakan arti temuan, security patch, ADB, izin aplikasi, atau batas pemeriksaan ZEIYAN.",
-                    12f,
+                    15f,
                     primaryText
                 ),
                 matchWrap()
@@ -943,7 +946,7 @@ class MainActivity : Activity() {
                         if (line.fromUser) Color.rgb(25, 63, 64) else surface,
                         12
                     )
-                    setPadding(dp(10), dp(8), dp(10), dp(8))
+                    setPadding(dp(14), dp(12), dp(14), dp(12))
                 }
                 bubble.addView(
                     label(
@@ -958,7 +961,7 @@ class MainActivity : Activity() {
                     bubble.addView(label("ZEIYAN SEDANG MENYIAPKAN JAWABAN", 9f, mutedText, true))
                     bubble.addView(LoadingDotsView(this), LinearLayout.LayoutParams(dp(48), dp(18)))
                 } else {
-                    bubble.addView(label(line.message, 12f, primaryText))
+                    bubble.addView(label(line.message, 15f, primaryText))
                 }
                 container.addView(
                     bubble,
