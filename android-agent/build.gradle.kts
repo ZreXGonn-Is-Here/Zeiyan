@@ -57,7 +57,7 @@ val verifyZeiyanFeatureRegistry by tasks.registering {
                 "PermissionCenterActivity.kt" to "PILIH FOLDER UNTUK DIPERIKSA"
             ),
             "server_enrollment" to listOf(
-                "MainActivity.kt" to "KONEKSI ONLINE (OPSIONAL)",
+                "MainActivity.kt" to "PENGATURAN SERVER",
                 "ServerSettingsActivity.kt" to "COBA HUBUNGKAN LAYANAN ONLINE",
                 "ServerSettingsActivity.kt" to "CABUT AKSES ONLINE"
             ),
@@ -76,7 +76,7 @@ val verifyZeiyanFeatureRegistry by tasks.registering {
                 "MainActivity.kt" to "Buka asisten ZEIYAN",
                 "MainActivity.kt" to "Tanya kondisi perangkat..."
             ),
-            "online_ai_chat" to listOf("MainActivity.kt" to "IZINKAN CHAT AI ONLINE UNTUK SESI INI"),
+            "online_ai_chat" to listOf("MainActivity.kt" to "HUBUNGKAN + IZINKAN CHAT AI ONLINE"),
             "adaptive_follow_up_plan" to listOf(
                 "AdaptiveScanPlanner.kt" to "data class AdaptiveScanPlan",
                 "MainActivity.kt" to "runAdaptiveAction(task.action)"
@@ -112,6 +112,17 @@ val verifyZeiyanFeatureRegistry by tasks.registering {
         val manifest = file("src/main/AndroidManifest.xml").readText()
         listOf("FileInspectorActivity", "ServerSettingsActivity", "SourceCodeAnalyzerActivity", "PermissionCenterActivity").forEach { activity ->
             if (!manifest.contains(".$activity")) errors += "Activity $activity belum terdaftar di AndroidManifest.xml"
+        }
+
+        val mainUi = file(packagePath + "MainActivity.kt").readText()
+        listOf(
+            "class ScanRingView",
+            "class LoadingDotsView",
+            "isLoading = true",
+            "setAssistantOnlineConsent",
+            "HUBUNGKAN + IZINKAN CHAT AI ONLINE"
+        ).forEach { token ->
+            if (!mainUi.contains(token)) errors += "UI upgrade belum lengkap: '$token' tidak ditemukan."
         }
 
         val backendSource = file(packagePath + "BackendSession.kt")
