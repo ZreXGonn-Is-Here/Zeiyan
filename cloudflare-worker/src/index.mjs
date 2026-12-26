@@ -213,6 +213,6 @@ export default {
   async fetch(request,env) {
     const requestId=crypto.randomUUID();
     try { return await route(request,env); }
-    catch(e) { const status=Number.isInteger(e.status)?e.status:500; if(status>=500){console.error("request_failed",{requestId,code:e.message||"internal_error"});return json({error:"internal_error",requestId},status);} return json({error:e.message||"request_failed",requestId},status); }
+    catch(e) { const status=Number.isInteger(e.status)?e.status:500; if(status>=500){const known=new Set(["ai_provider_timeout","ai_provider_auth_failed","ai_provider_rate_limited","ai_provider_request_failed","ai_provider_empty_response","ai_provider_not_configured"]);const code=known.has(e.message)?e.message:"internal_error";console.error("request_failed",{requestId,code});return json({error:code,requestId},status);} return json({error:e.message||"request_failed",requestId},status); }
   }
 };
