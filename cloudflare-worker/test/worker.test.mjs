@@ -48,3 +48,83 @@ test("rule analysis never emits a malware verdict", () => {
   const result = analyze(normalized);
   assert.equal(result.malwareVerdict,"not_determined");
 });
+
+
+import { generateGeminiReply } from "../src/gemini-client.mjs";
+
+function mockGeminiResponse(status, payload) {
+  return new Response(JSON.stringify(payload), {status,headers:{"content-type":"application/json"}});
+}
+const candidate = text => ({candidates:[{content:{parts:[{text}]}}]});
+
+test("Gemini returns the primary model response", async () => {
+  const calls=[];
+  const fetchImpl=async url=>{calls.push(String(url));return mockGeminiResponse(200,candidate("ZEIYAN aktif."));};
+  const result=await generateGeminiReply(
+    {GEMINI_API_KEY:"test-key",GEMINI_MODEL:"gemini-test-primary"},
+    {messages:[{role:"user",content:"Halo"}],context:""},
+    "test-primary",{fetchImpl}
+  );
+  assert.equal(result.reply,"ZEIYAN aktif.");
+  assert.equal(result.model,"gemini-test-primary");
+  assert.equal(result.fallbackUsed,false);
+  assert.equal(calls.length,1);
+});
+
+test("Gemini retries transient 503 and discovers an accessible fallback", async () => {
+  const calls=[];
+  const fetchImpl=async url=>{
+    const target=String(url);calls.push(target);
+    if(target.endsWith("/models/gemini-primary:generateContent")) return mockGeminiResponse(503,{error:{message:"busy"}});
+    if(target.endsWith("/models")) return mockGeminiResponse(200,{models:[
+      {name:"models/gemini-fallback",supportedGenerationMethods:["generateContent"]},
+      {name:"models/gemini-embedding",supportedGenerationMethods:["embedContent"]}
+    ]});
+    if(target.endsWith("/models/gemini-fallback:generateContent")) return mockGeminiResponse(200,candidate("Balasan cadangan."));
+    throw new Error("Unexpected URL "+target);
+  };
+  const result=await generateGeminiReply(
+    {GEMINI_API_KEY:"test-key",GEMINI_MODEL:"gemini-primary"},
+    {messages:[{role:"user",content:"Halo"}],context:""},
+    "test-fallback",{fetchImpl}
+  );
+  assert.equal(result.reply,"Balasan cadangan.");
+  assert.equal(result.model,"gemini-fallback");
+  assert.equal(result.fallbackUsed,true);
+  assert.equal(calls.filter(url=>url.endsWith("/models/gemini-primary:generateContent")).length,2);
+  assert.equal(calls.some(url=>url.endsWith("/models/gemini-embedding:generateContent")),false);
+});
+
+test("Gemini does not retry invalid requests or expose upstream details", async () => {
+  let calls=0;
+  const fetchImpl=async()=>{calls++;return mockGeminiResponse(400,{error:{message:"private provider detail"}});};
+  await assert.rejects(
+    ()=>generateGeminiReply(
+      {GEMINI_API_KEY:"test-key",GEMINI_MODEL:"gemini-invalid"},
+      {messages:[{role:"user",content:"Halo"}],context:""},
+      "test-invalid",{fetchImpl}
+    ),
+    error=>error.message==="ai_provider_bad_request"&&error.status===400
+  );
+  assert.equal(calls,1);
+});
+
+test("Gemini does not attempt models that models.list says cannot generate content", async () => {
+  const calls=[];
+  const fetchImpl=async url=>{
+    const target=String(url);calls.push(target);
+    if(target.endsWith("/models")) return mockGeminiResponse(200,{models:[
+      {name:"models/gemini-embed-only",supportedGenerationMethods:["embedContent"]}
+    ]});
+    return mockGeminiResponse(503,{error:{message:"busy"}});
+  };
+  await assert.rejects(
+    ()=>generateGeminiReply(
+      {GEMINI_API_KEY:"test-key",GEMINI_MODEL:"gemini-not-available"},
+      {messages:[{role:"user",content:"Halo"}],context:""},
+      "test-empty-fallback",{fetchImpl}
+    ),
+    error=>error.message==="ai_provider_temporarily_unavailable"
+  );
+  assert.equal(calls.filter(url=>url.endsWith("/models/gemini-embed-only:generateContent")).length,0);
+});
