@@ -160,7 +160,7 @@ export async function generateGeminiReply(env,request,requestId,options={}) {
       finishReason=next.result.finishReason;
     }
     if(finishReason==="MAX_TOKENS") {
-      reply += "\\n\\n[Jawaban dihentikan karena batas keluaran model.]";
+      reply += "\n\n[Jawaban dihentikan karena batas keluaran model.]";
     }
     return {...initial,reply,finishReason};
   };
